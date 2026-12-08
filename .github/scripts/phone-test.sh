@@ -63,7 +63,7 @@ shot 5-back-resumes
 
 adb logcat -d > shots/logcat.txt
 grep -E "Uncaught|chromium.*Console" shots/logcat.txt > shots/js-messages.txt || true
-grep -E "FATAL EXCEPTION|AndroidRuntime" shots/logcat.txt > shots/crashes.txt || true
+grep -A12 "FATAL EXCEPTION" shots/logcat.txt > shots/crashes.txt || true
 adb shell pidof $PKG >/dev/null || { echo "The app is not running any more"; exit 1; }
 [ -s shots/crashes.txt ] && { echo "Crash found:"; head -40 shots/crashes.txt; exit 1; }
 [ -s shots/js-messages.txt ] && { echo "Game messages:"; head -40 shots/js-messages.txt; }
