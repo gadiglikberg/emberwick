@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The admin app's icon has a dark red background so it is easy to tell apart -->
+    <color name="icon_bg">#6B1420</color>
+</resources>

@@ -15,6 +15,23 @@ android {
         versionCode run
         versionName "1.0.${run}"
     }
+    buildFeatures { buildConfig true }
+    // Two apps from one project: the normal game, and an admin copy that asks for the admin key
+    flavorDimensions 'who'
+    productFlavors {
+        player {
+            dimension 'who'
+            resValue 'string', 'app_name', 'Emberwick'
+            buildConfigField 'String', 'GAME_QUERY', '"?app=1"'
+        }
+        admin {
+            dimension 'who'
+            applicationIdSuffix '.admin'
+            versionNameSuffix '-admin'
+            resValue 'string', 'app_name', 'Emberwick Admin'
+            buildConfigField 'String', 'GAME_QUERY', '"?app=1&admin=1"'
+        }
+    }
     signingConfigs {
         release {
             if (ksFile) {

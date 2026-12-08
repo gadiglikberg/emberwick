@@ -38,11 +38,17 @@ jobs:
         env:
           KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
         run: gradle --no-daemon assembleRelease
-      - run: cp android/app/build/outputs/apk/release/app-release.apk Emberwick.apk
+      - run: |
+          cp android/app/build/outputs/apk/player/release/app-player-release.apk Emberwick.apk
+          cp android/app/build/outputs/apk/admin/release/app-admin-release.apk Emberwick-Admin.apk
       - uses: actions/upload-artifact@v4
         with:
           name: Emberwick-apk
           path: Emberwick.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Emberwick-Admin-apk
+          path: Emberwick-Admin.apk
 
   phone-test:
     needs: build
@@ -52,6 +58,9 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: Emberwick-apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: Emberwick-Admin-apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -64,7 +73,7 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: true
-          script: bash .github/scripts/phone-test.sh Emberwick.apk
+          script: bash .github/scripts/phone-test.sh Emberwick.apk Emberwick-Admin.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:

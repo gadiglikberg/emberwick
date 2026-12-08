@@ -102,12 +102,20 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .adm{position:absolute;left:10px;right:10px;top:10px;z-index:5;background:#0d0716f2;border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;display:grid;gap:8px;font:600 14px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 12px 40px #000a}
 .adm h3{margin:0;font:800 13px Nunito,sans-serif;color:var(--gold);letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
 .adm h3 span{color:var(--mute);text-transform:none;letter-spacing:0;font-weight:600}
+.adm h3 span{flex:1;text-align:right;align-self:center}
+.admX{width:34px;height:34px;min-height:34px;padding:0;border-radius:9px;flex:none;font-size:16px}
+.admQuick{display:flex;flex-wrap:wrap;gap:6px}
+.admQuick button{min-height:36px;padding:4px 12px;font-size:14px}
+.admQuick button[aria-pressed="true"]{border-color:var(--gold);color:var(--gold)}
+#admKey p{margin:0;font-family:Nunito,sans-serif;color:var(--mute)}#admKeyMsg{color:#ff9e9e!important;min-height:1.2em}
+#bAdm{font-size:20px;border-color:var(--gold);color:var(--gold)}
+html.app #admLog{max-height:5.2em}html.app .adm h3 span{visibility:hidden}
 #admLog{max-height:9.5em;overflow-y:auto;white-space:pre-wrap;color:#e6dcf5;margin:0}
 #admLog .er{color:#ff9e9e}#admLog .ok{color:#9ff0c8}
 .admRow{display:flex;gap:8px}
 #admGive{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 14px}
-#admIn{font:inherit;color:var(--ink);background:#1a0f29;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
-#admIn:focus{outline:2px solid var(--gold);outline-offset:1px}
+#admIn,#admKeyIn{font:inherit;color:var(--ink);background:#1a0f29;border:1.5px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+#admIn:focus,#admKeyIn:focus{outline:2px solid var(--gold);outline-offset:1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:600px){.skins{grid-template-columns:repeat(2,minmax(0,1fr))}.skin small{display:none}}
 @media (max-width:600px){.tools{top:6px;right:6px;gap:6px}.tools button{width:34px;height:34px;min-height:34px;border-radius:9px}.lv{grid-template-columns:repeat(2,minmax(0,1fr))}.lv button{padding:8px 10px}.lv b{font-size:15px}}
@@ -157,6 +165,7 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
   <div class="stage" id="stage">
     <canvas id="cv" tabindex="0" aria-label="Emberwick game screen"></canvas>
     <div class="tools" id="tools">
+      <button id="bAdm" aria-label="Admin console" hidden>⚙</button>
       <button id="bMu" aria-label="Music on" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 15.5V4.5l9-2v11" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="5" cy="15.5" r="2.5" fill="currentColor"/><circle cx="14" cy="13.5" r="2.5" fill="currentColor"/><path id="muX" d="M3 3l14 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:none"/></svg></button>
       <button id="bP" aria-label="Pause"><svg width="18" height="18" viewBox="0 0 18 18"><rect x="3" y="2" width="4" height="14" rx="1" fill="currentColor"/><rect x="11" y="2" width="4" height="14" rx="1" fill="currentColor"/></svg></button>
       <button id="bM" aria-label="Sound" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M3 7h3l5-4v14l-5-4H3z" fill="currentColor"/><path id="mW" d="M14 6.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg></button>
@@ -192,9 +201,17 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
     </div>
 
     <div class="adm" id="adm" role="dialog" aria-label="Admin console" hidden>
-      <h3>Admin console <span>type help · Esc or ` to close</span></h3>
+      <h3>Admin console <span>type help · Esc or ` to close</span><button class="admX" id="admX" aria-label="Close admin console">✕</button></h3>
       <pre id="admLog" aria-live="polite"></pre>
       <div class="admRow"><input id="admIn" autocomplete="off" spellcheck="false" aria-label="Admin command"><button class="go" id="admGive"><span class="dot" aria-hidden="true"></span>+100 embers</button></div>
+      <div class="admQuick" id="admQuick"><button data-c="give 1000">+1000 embers</button><button data-c="unlock">Unlock all paths</button><button data-c="skins">Own all skins</button><button data-c="god" id="admGod" aria-pressed="false">God mode</button><button data-c="win">Win this path</button><button data-c="help">Help</button></div>
+    </div>
+
+    <div class="adm" id="admKey" role="dialog" aria-label="Enter admin key" hidden>
+      <h3>Admin key <button class="admX" id="admKeyX" aria-label="Close">✕</button></h3>
+      <p>Type the admin key once. This phone remembers it.</p>
+      <div class="admRow"><input id="admKeyIn" type="password" autocomplete="off" spellcheck="false" aria-label="Admin key"><button class="go" id="admKeyGo">Unlock</button></div>
+      <p id="admKeyMsg" aria-live="polite"></p>
     </div>
 
     <div class="ov" id="shop" hidden>
@@ -243,7 +260,7 @@ const GRAV=.55,MAXF=12,MAXV=4.4,JUMP=-10.8,DJ=-9.6,SPRING=-17,DASHV=9.5,DASHT=11
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ?app=1 means we are inside the Android app
 const APP=/[?&]app=1(&|$)/.test(location.search);if(APP)document.documentElement.classList.add('app');
-const TOUCH=APP||matchMedia('(pointer:coarse)').matches;
+const TOUCH=APP||matchMedia('(pointer:coarse)').matches;const ADMAPP=APP&&/[?&]admin=1(&|$)/.test(location.search);
 // On phones the first hints talk about the on-screen buttons instead of keys
 const tHint=h=>!TOUCH||!h?h:h.replace('Move with the arrow keys, jump with Space.','Slide your thumb on the arrows to move, tap Jump to jump.').replace('Press Shift or X to burst forward','Tap Dash to burst forward');
 const PAL=[
@@ -1350,7 +1367,7 @@ function draw(){
 const KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'j',ArrowUp:'j',KeyW:'j',KeyZ:'j',ShiftLeft:'d',ShiftRight:'d',KeyX:'d'};
 addEventListener('keydown',e=>{
   if(ADMIN&&(e.code==='Backquote'||(admOpen&&e.code==='Escape'))){e.preventDefault();admToggle();return}
-  if(admOpen)return;
+  if(admOpen||keyOpen)return;
   au();const m=KM[e.code];
   if(m&&state==='play'){e.preventDefault();if(!K[m]&&!e.repeat&&(m==='j'||m==='d'))Q[m]=1;K[m]=1}
   if(e.code==='Escape'&&shopOpen){closeShop();return}
@@ -1362,7 +1379,7 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{const m=KM[e.code];if(m)K[m]=0});
 addEventListener('blur',()=>{K.l=K.r=K.j=K.d=0;pause()});
 // Android app hooks: the back button steps out one screen at a time; false means leave the app
-window.emberBack=()=>{if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
+window.emberBack=()=>{if(keyOpen){keyPanel(false);return true}if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
   if(state==='play'){pause();return true}if(state==='pause'){resume();return true}if(state==='clear'){menu();return true}return false};
 window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
@@ -1415,7 +1432,16 @@ function sha256(str){
     h=h.map((v,i)=>(v+[A,B,C,D,E,F,G,Hh][i])>>>0)}
   return h.map(v=>v.toString(16).padStart(8,'0')).join('')}
 const adminOk=k=>!!k&&sha256('emberwick-admin:'+k)===ADMIN_HASH;
-let ADMIN=false,admMem=null;
+let ADMIN=false,admMem=null,keyOpen=false;
+// Admin phone app (?app=1&admin=1): no keyboard and no link to type #admin=... into, so it asks for the key once
+function keyPanel(on){keyOpen=on;$('admKey').hidden=!on;$('admKeyMsg').textContent='';$('admKeyIn').value='';K.l=K.r=K.j=K.d=0;
+  $('pad').style.visibility=on||admOpen?'hidden':'';if(on){if(state==='play')pause();$('admKeyIn').focus({preventScroll:true})}}
+function keyTry(){const v=$('admKeyIn').value.trim();
+  if(!adminOk(v)){$('admKeyMsg').textContent='That key is not right.';$('admKeyIn').select();return}
+  admMem=v;try{localStorage.setItem('emberwick-admin',v)}catch(e){}keyPanel(false);checkAdmin();admToggle()}
+$('admKeyGo').onclick=keyTry;$('admKeyX').onclick=()=>keyPanel(false);
+$('admKeyIn').addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Enter')keyTry();else if(e.key==='Escape')keyPanel(false)});
+$('bAdm').onclick=()=>{au();if(ADMIN)admToggle();else keyPanel(!keyOpen)};
 // Runs on load and whenever the #admin=... part of the link changes (pasting the link into an open tab does not reload the page)
 function checkAdmin(){let k=admMem;try{k=localStorage.getItem('emberwick-admin')??admMem}catch(e){}
  const m=location.hash.match(/^#admin=(.+)$/);
@@ -1423,7 +1449,7 @@ function checkAdmin(){let k=admMem;try{k=localStorage.getItem('emberwick-admin')
    if(v==='off'){k=admMem=null;try{localStorage.removeItem('emberwick-admin')}catch(e){}}
    else if(adminOk(v)){k=admMem=v;try{localStorage.setItem('emberwick-admin',v)}catch(e){}}
    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
- ADMIN=adminOk(k);$('bAdm1000').hidden=!ADMIN;try{if(!ADMIN&&admOpen)admToggle()}catch(e){}}
+ ADMIN=adminOk(k);$('bAdm1000').hidden=!ADMIN;$('bAdm').hidden=!(ADMAPP||(ADMIN&&TOUCH));try{if(!ADMIN&&admOpen)admToggle()}catch(e){}}
 checkAdmin();addEventListener('hashchange',checkAdmin);
 $('bAdm1000').onclick=()=>{if(!ADMIN)return;au();S.coins+=1000;save();const p=$('purse');p.textContent=S.coins;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop');SFX.win()};
 
@@ -1432,7 +1458,8 @@ $('bAdm1000').onclick=()=>{if(!ADMIN)return;au();S.coins+=1000;save();const p=$(
 let admOpen=false,GOD=false;const admHist=[];let admH=0;
 function admPrint(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;$('admLog').append(d);$('admLog').scrollTop=1e9}
 function admToggle(){if(!ADMIN&&!admOpen)return;admOpen=!admOpen;$('adm').hidden=!admOpen;K.l=K.r=K.j=K.d=0;
-  if(admOpen){if(!$('admLog').childElementCount)admPrint('Type help to list commands.');$('admIn').value='';$('admIn').focus({preventScroll:true})}
+  $('pad').style.visibility=admOpen?'hidden':'';$('admGod').setAttribute('aria-pressed',GOD);
+  if(admOpen){if(!$('admLog').childElementCount)admPrint(TOUCH?'Tap a button, or type a command (help lists them).':'Type help to list commands.');$('admIn').value='';if(!TOUCH)$('admIn').focus({preventScroll:true})}
   else cv.focus({preventScroll:true})}
 const ADM={
   help:['', 'list commands',()=>Object.entries(ADM).map(([k,[a,d]])=>`${(k+' '+a).padEnd(16)} ${d}`).join('\n')],
@@ -1452,7 +1479,9 @@ function admRun(line){const [cmd,...a]=line.trim().split(/\s+/),c=ADM[(cmd||'').
   if(!c){admPrint(`Unknown command "${cmd}". Type help.`,'er');return}
   try{const out=c[2](a);save();if(out)admPrint(out,'ok');if(state==='menu'){if(shopOpen)renderShop();else{drawMap();$('purse').textContent=S.coins}}}
   catch(err){admPrint(String(err),'er')}}
-$('admGive').onclick=()=>{admRun('give 100');$('admIn').focus({preventScroll:true})};
+$('admGive').onclick=()=>{admRun('give 100');if(!TOUCH)$('admIn').focus({preventScroll:true})};
+$('admX').onclick=()=>{if(admOpen)admToggle()};
+for(const b of $('admQuick').children)b.onclick=()=>{admRun(b.dataset.c);$('admGod').setAttribute('aria-pressed',GOD)};
 $('admIn').addEventListener('keydown',e=>{
   if(e.code==='Backquote'||e.key==='Escape'){e.preventDefault();e.stopPropagation();admToggle();return}
   if(e.key==='Enter'){const v=$('admIn').value;if(v.trim()){admHist.push(v);admH=admHist.length}$('admIn').value='';admRun(v)}
@@ -1461,6 +1490,7 @@ $('admIn').addEventListener('keydown',e=>{
   e.stopPropagation()});
 
 menu();
+if(ADMAPP&&!ADMIN)keyPanel(true);
 let last=performance.now(),acc=0;
 function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);

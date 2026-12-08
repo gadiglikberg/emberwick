@@ -21,7 +21,7 @@ import androidx.webkit.WebViewAssetLoader;
 /** Shows the Emberwick game (assets/index.html) full screen, sideways. */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
-    private static final String GAME = "https://" + HOST + "/assets/index.html?app=1";
+    private static final String GAME = "https://" + HOST + "/assets/index.html" + BuildConfig.GAME_QUERY;
     private WebView web;
 
     @Override

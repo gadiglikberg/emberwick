@@ -75,4 +75,26 @@ grep -A12 "FATAL EXCEPTION" shots/logcat.txt > shots/crashes.txt || true
 adb shell pidof $PKG >/dev/null || { echo "The app is not running any more"; exit 1; }
 [ -s shots/crashes.txt ] && { echo "Crash found:"; head -40 shots/crashes.txt; exit 1; }
 [ -s shots/js-messages.txt ] && { echo "Game messages:"; head -40 shots/js-messages.txt; }
+
+# Admin app: installs next to the normal game and asks for the admin key first.
+# The real key is never used here (this log is public); a wrong key must be refused.
+if [ -n "${2:-}" ]; then
+  APKG=$PKG.admin
+  adb install -r "$2" || exit 1
+  adb shell am start -W -n $APKG/$PKG.MainActivity
+  sleep 15
+  popups
+  shot 6-admin-asks-for-key
+  not_blank 6-admin-asks-for-key
+  U=$(center "Unlock"); [ -n "$U" ] || { echo "The admin app did not ask for the key"; exit 1; }
+  I=$(center "Admin key" 0.5 0.3); adb shell input tap $I; sleep 1
+  adb shell input text wrongkey; sleep 1
+  adb shell input keyevent KEYCODE_ENTER; sleep 2
+  shot 7-admin-wrong-key
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
+  grep -q "That key is not right" ui.xml || { echo "A wrong key was not refused"; exit 1; }
+  adb shell pm list packages | grep -Eq "^package:$PKG[[:space:]]*$" || { echo "The normal game was replaced"; exit 1; }
+  adb logcat -d | grep -A12 "FATAL EXCEPTION" > shots/crashes.txt || true
+  [ -s shots/crashes.txt ] && { echo "Crash found:"; head -40 shots/crashes.txt; exit 1; }
+fi
 echo "Phone test finished"
