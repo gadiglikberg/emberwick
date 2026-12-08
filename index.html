@@ -204,7 +204,7 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
       <h3>Admin console <span>type help · Esc or ` to close</span><button class="admX" id="admX" aria-label="Close admin console">✕</button></h3>
       <pre id="admLog" aria-live="polite"></pre>
       <div class="admRow"><input id="admIn" autocomplete="off" spellcheck="false" aria-label="Admin command"><button class="go" id="admGive"><span class="dot" aria-hidden="true"></span>+100 embers</button></div>
-      <div class="admQuick" id="admQuick"><button data-c="give 1000">+1000 embers</button><button data-c="unlock">Unlock all paths</button><button data-c="skins">Own all skins</button><button data-c="god" id="admGod" aria-pressed="false">God mode</button><button data-c="win">Win this path</button><button data-c="help">Help</button></div>
+      <div class="admQuick" id="admQuick"><button data-c="give 1000">+1000 embers</button><button data-c="unlock">Unlock all paths</button><button data-c="skins">Own all skins</button><button data-c="god" id="admGod" aria-pressed="false">God mode</button><button data-c="skip">Skip path</button><button data-c="help">Help</button></div>
     </div>
 
     <div class="adm" id="admKey" role="dialog" aria-label="Enter admin key" hidden>
@@ -1465,6 +1465,12 @@ const ADM={
   help:['', 'list commands',()=>Object.entries(ADM).map(([k,[a,d]])=>`${(k+' '+a).padEnd(16)} ${d}`).join('\n')],
   embers:['<n>','set your purse to n embers',a=>{const n=parseInt(a[0]);if(!(n>=0))throw'Give a number, for example: embers 500';S.coins=n;return `Purse set to ${n}.`}],
   give:['<n>','add n embers to your purse',a=>{const n=parseInt(a[0]);if(!(n>0))throw'Give a number, for example: give 100';S.coins+=n;return `Added ${n}. Purse is now ${S.coins}.`}],
+  coins:['<n>','same as give: add n embers',a=>ADM.give[2](a)],
+  skip:['','skip this path (or open the next locked path on the map)',()=>{
+    if(state==='play'||state==='pause'){if(state==='pause')resume();return ADM.win[2]([]).replace('Lantern lit.','Path skipped.')}
+    if(state==='clear')throw'This path is already done. Tap Next path.';
+    if(S.u[MW]>=10)throw'Every path in this world is already open. Use go <1-100> to jump anywhere.';
+    S.u[MW]++;SEL[MW]=S.u[MW]-1;return `Path ${S.u[MW]} of ${WORLDS[MW]} is open.`}],
   unlock:['','unlock every world and path',()=>{S.u=WORLDS.map(()=>10);return `All ${LEVELS.length} paths in ${WORLDS.length} worlds unlocked.`}],
   skins:['','own every skin',()=>{S.own=SKINS.map(s=>s.id);return `You own all ${SKINS.length} skins.`}],
   skin:['<name>','wear a skin: '+SKINS.map(s=>s.id).join(', '),a=>{const s=SKINS.find(k=>k.id===(a[0]||'').toLowerCase());if(!s)throw'Unknown skin. Options: '+SKINS.map(s=>s.id).join(', ');if(!S.own.includes(s.id))S.own.push(s.id);S.skin=s.id;return `Now wearing ${s.n}.`}],
