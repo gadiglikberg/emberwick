@@ -464,7 +464,7 @@ const LEVELS=[
 const WD=[
  {n:'Night Forest',blades:1,trail:'#ffd27a',lit:'Every forest lantern is lit',mus:{maj:0,menu:76,bpm:90,st:7,lastBpm:112,lastTr:0,lastP:1,tr:0}},
  {n:'Rainbow Reach',bright:1,bands:1,tick:1,trail:'#ffffff',lit:'Every rainbow lantern is lit',mus:{maj:1,menu:84,bpm:100,st:6,lastBpm:120,lastTr:2,lastP:3,tr:0}},
- {n:'Ember Caverns',trail:'#ffb35c',lit:'Every cavern lantern is lit',mus:{maj:0,menu:72,bpm:94,st:6,lastBpm:116,lastTr:-2,lastP:3,tr:-3},
+ {n:'Ember Caverns',trail:'#ffb35c',lit:'Every cavern lantern is lit',mus:{maj:0,menu:70,bpm:84,st:6,lastBpm:104,lastTr:-2,lastP:3,tr:0},
   pal:{stone:'#4e2418',stone2:'#63301f',edge:'#2a100a',moss:'#e0612a',moss2:'#ffb35c',wood:'#6b3a24',wood2:'#9a5a34',peg:'#3d1f12',thorn:'#ffd08a',thornB:'#7a2a14',crum:'#6a3a2a',crum2:'#8e5540',
    log:'#4a2a1c',ring:'#7a4a30',post:'#2c140d',roof:'#1d0c08',unlit:'#5a3226',bug:'#2a0f0a',legs:'#140605',sheen:'#ff8a4a',bat:'#3a0f0c',vig:'rgba(20,4,0,.6)'},
   sky:{g:['#2a0c07','#5a1c0e','#9a3a16'],fx:'embers',layers:[['stal',.1,'#3e140a',120,110,3],['hills',.15,.62,'#6a2612',40,5],['stal',.3,'#2a0c06',90,70,17],['hills',.4,.8,'#3e140a',28,61]]},
@@ -513,7 +513,7 @@ const WD=[
   gen:{seg:{spring:4,bats:3,crumble:3,pit:2,plats:1},bt:.45},
   names:['Toadstool Trail','Spore Hollow','Bogwater Bend','Puffball Path','Fen Lantern','Mire Steps','Glowcap Grove','Lily Logs','Mossmire Maze','Queen Cap'],
   hints:['Mushroom Marsh: big mushrooms, buzzing bats and rotten logs that crumble.','Mushrooms throw you high, so steer while you fly.','Rotten logs give way quickly. Keep running.']},
- {n:'Starfall Void',gm:.5,tick:1,trail:'#d0c8ff',lit:'Every star lantern is lit',mus:{maj:1,menu:70,bpm:96,st:8,lastBpm:126,lastTr:3,lastP:3,tr:4},
+ {n:'Starfall Void',gm:.5,tick:1,trail:'#d0c8ff',lit:'Every star lantern is lit',mus:{maj:1,menu:62,bpm:76,st:6,lastBpm:92,lastTr:2,lastP:3,tr:0},
   pal:{stone:'#24204a',stone2:'#302a60',edge:'#14112e',moss:'#8a7aff',moss2:'#d0c8ff',wood:'#5a50a0',wood2:'#8a80d0',peg:'#2a2460',thorn:'#fff6a8',thornB:'#6a5a20',crum:'#3c3670',crum2:'#5a528e',
    log:'#4a4290',ring:'#8a80d0',post:'#1a1640',roof:'#100c2a',unlit:'#3a3470',bug:'#0a0820',legs:'#05040f',sheen:'#7ef9ff',bat:'#5a2a8a',vig:'rgba(0,0,10,.6)'},
   sky:{g:['#020108','#0c0a26','#251a48'],body:{x:.7,y:.25,r:56,col:'#7a5cff',gl:'rgba(140,110,255,.35)',kind:'planet'},fx:'stars',layers:[['puffs',.06,.86,'rgba(70,50,140,.45)',200,40,3],['puffs',.2,.96,'#1a1438',150,36,9]]},
@@ -633,30 +633,78 @@ const PROGS_R=[
   [[53,57,60],[48,52,55],[50,53,57],[55,59,62]],   // F C Dm G
   [[55,59,62],[52,55,59],[48,52,55],[50,54,57]],   // G Em C D
   [[60,64,67],[57,60,64],[53,57,60],[55,59,62]]];  // C Am F G
+// How each world's music is played. BASE is the original Night Forest and Rainbow Reach sound;
+// worlds 3 to 10 have their own chords (P) and change parts of the band (y).
+const BASE={pad:{w:'sine',v:.02},bass:[0,8],bassFill:1,bassW:'triangle',bassV:.12,bassLen:6,
+  arp:{w:'square',v:.016,pat:[0,1,2,1,0,2,1,2],every:2,oct:12,len:1.6},
+  lead:{w:'triangle',v:.045,steps:[0,3,6,10,12],oct:24},kick:[0,8],hat:[2,6,10,14],hatAcc:[12],snare:[],swing:0};
+const MUSIC={
+  // Ember Caverns: low and rumbling, with water dripping in the dark
+  2:{P:[[[52,55,59],[53,57,60],[52,55,59],[50,53,57]],[[45,48,52],[46,50,53],[45,48,52],[43,47,50]],[[52,55,59],[48,52,55],[53,57,60],[52,56,59]],[[45,48,52],[41,45,48],[46,50,53],[45,48,52]]],
+    y:{bass:[0,3,8,11],bassFill:0,bassW:'sawtooth',bassV:.06,bassLen:2.5,arp:{w:'sine',v:.03,pat:[0,2,1,2],every:4,oct:12,len:3},
+      lead:{w:'sawtooth',v:.018,steps:[0,6,12],oct:12},kick:[0,6,8],hat:[],hatAcc:[],snare:[12],drip:1}},
+  // Frostpeak: twinkling music-box sparkle over soft chords
+  3:{P:[[[60,64,67,71],[57,60,64,67],[53,57,60,64],[55,59,62,65]],[[53,57,60,64],[52,55,59,62],[50,53,57,60],[55,59,62,67]],[[57,60,64,67],[53,57,60,64],[60,64,67,71],[55,59,62,65]],[[60,64,67,71],[64,67,71,74],[53,57,60,64],[55,59,62,67]]],
+    y:{pad:{w:'sine',v:.016},bassV:.09,arp:{w:'sine',v:.028,pat:[0,1,2,3,2,1,3,2,0,2,1,3,2,3,1,2],every:1,oct:24,len:1.2},
+      lead:{w:'sine',v:.04,steps:[0,4,8,11],oct:24},kick:[0],hat:[4,12],hatAcc:[],snare:[8]}},
+  // 1900: bouncy ragtime piano with a swing
+  4:{P:[[[60,64,67],[57,61,64,67],[62,66,69,72],[55,59,62,65]],[[65,69,72],[66,69,72,75],[60,64,67],[57,61,64,67]],[[62,65,69],[55,59,62,65],[60,64,67],[60,64,67]],[[64,68,71,74],[57,60,64],[62,66,69,72],[55,59,62,65]]],
+    y:{swing:.22,pad:{w:'sine',v:.01},bass:[0,8],bassFill:0,bassAlt:1,bassLen:3,bassV:.17,arp:null,stab:{w:'square',v:.032,steps:[4,12]},
+      lead:{w:'square',v:.034,steps:[0,2,3,6,8,10,11,14],oct:12,len:1.4},kick:[],hat:[2,6,10,14],hatAcc:[],snare:[]}},
+  // Clockwork Tower: tick-tock wood blocks and busy little gears
+  5:{P:[[[50,53,57],[55,58,62],[57,61,64],[50,53,57]],[[50,53,57],[46,50,53],[48,52,55],[45,49,52]],[[55,58,62],[50,53,57],[52,55,58],[57,61,64]],[[50,53,57],[53,57,60],[55,58,62],[57,61,64]]],
+    y:{tick:1,arp:{w:'square',v:.013,pat:[0,1,2,1],every:1,oct:12,len:.6},lead:{w:'triangle',v:.04,steps:[0,4,8,12],oct:24},kick:[0,8],hat:[],hatAcc:[],snare:[4,12]}},
+  // Sunscorch Dunes: a desert scale over hand-drum rhythms
+  6:{P:[[[52,56,59],[53,57,60],[52,56,59],[53,57,60]],[[52,56,59],[50,53,57],[53,57,60],[52,56,59]],[[45,48,52],[52,56,59],[45,48,52],[53,57,60]],[[52,56,59],[55,58,62],[53,57,60],[52,56,59]]],
+    y:{pad:{w:'triangle',v:.012},bass:[0,6,8,14],bassFill:0,bassLen:2,arp:{w:'triangle',v:.025,pat:[0,1,2,1,0,1],every:2,oct:12,len:1.4},
+      lead:{w:'sawtooth',v:.016,steps:[0,3,4,6,10,12],oct:24},kick:[0,6,10],hat:[3,8,12],hatAcc:[],snare:[]}},
+  // Stormspire: fast, driving and stormy
+  7:{P:[[[48,51,55],[44,48,51],[46,50,53],[43,47,50]],[[48,51,55],[51,55,58],[46,50,53],[44,48,51]],[[53,56,60],[48,51,55],[50,53,56],[43,47,50]],[[44,48,51],[46,50,53],[48,51,55],[43,47,50]]],
+    y:{bass:[0,2,4,6,8,10,12,14],bassFill:0,bassW:'sawtooth',bassV:.055,bassLen:1.6,arp:{w:'square',v:.016,pat:[0,2,1,2],every:2,oct:12,len:1.6},
+      lead:{w:'square',v:.028,steps:[0,3,6,8,11,14],oct:24},kick:[0,4,8,12],hat:[1,3,5,7,9,11,13,15],hatAcc:[],snare:[4,12]}},
+  // Mushroom Marsh: a bouncy, silly swamp tune with boings
+  8:{P:[[[55,59,62],[52,55,59],[48,52,55],[50,54,57]],[[48,52,55],[55,59,62],[50,54,57],[55,59,62]],[[52,55,59],[48,52,55],[55,59,62],[50,54,57]],[[55,59,62,64],[48,52,55,57],[50,54,57,59],[55,59,62,64]]],
+    y:{boing:1,bass:[0,3,6,8,11,14],bassFill:0,bassLen:2,arp:{w:'triangle',v:.03,pat:[0,2,1,2,0,1,2,1],every:2,oct:12,len:1.2},
+      lead:{w:'sine',v:.04,steps:[0,3,6,10,12],oct:24},kick:[0,10],hat:[4,12],hatAcc:[],snare:[8]}},
+  // Starfall Void: slow, dreamy space music with echoes
+  9:{P:[[[50,52,57],[47,50,54,57],[55,59,62,66],[57,59,64]],[[52,55,59,62],[55,59,62,66],[50,52,57],[57,61,64]],[[47,50,54],[55,59,62],[50,54,57],[57,59,64]],[[55,59,62,66],[57,61,64],[59,62,66],[50,52,57]]],
+    y:{pad:{w:'sine',v:.035},bass:[0],bassFill:0,bassV:.1,bassLen:14,arp:{w:'sine',v:.025,pat:[0,1,2,3,2,1,0,2],every:2,oct:24,len:2,echo:1},
+      lead:{w:'sine',v:.03,steps:[0,6,12],oct:24,echo:1,len:4},kick:[0],hat:[],hatAcc:[],snare:[]}}};
+const STY=WD.map((_,w)=>({...BASE,...(MUSIC[w]?MUSIC[w].y:{})}));
 function songCfg(s){
-  const m=WD[s<0?MW:LEVELS[s].wd].mus,PR=m.maj?PROGS_R:PROGS;
-  if(s<0)return{p:PR[0],bpm:m.menu,tr:m.tr,drums:0,lead:1};
+  const w=s<0?MW:LEVELS[s].wd||0,m=WD[w].mus,PR=MUSIC[w]?MUSIC[w].P:m.maj?PROGS_R:PROGS,tr0=MUSIC[w]?0:m.tr;
+  if(s<0)return{p:PR[0],bpm:m.menu,tr:tr0,drums:0,lead:1,y:STY[w]};
   const k=s%10,last=k===9;
-  return{p:last?PR[m.lastP]:PR[k%4],bpm:last?m.lastBpm:m.bpm+(k%3)*m.st,tr:m.tr+(last?m.lastTr:[0,2,-3,1,-2][k%5]),drums:1,lead:1};
+  return{p:last?PR[m.lastP]:PR[k%4],bpm:last?m.lastBpm:m.bpm+(k%3)*m.st,tr:tr0+(last?m.lastTr:[0,2,-3,1,-2][k%5]),drums:1,lead:1,y:STY[w]};
 }
 function setSong(s){if(s!==song){song=s;mStep=0}}
 function mv_(t,n,d,type,v){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=mf(n);
   g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+Math.min(.02,d/4));g.gain.exponentialRampToValueAtTime(.0001,t+d);
   o.connect(g).connect(MG);o.start(t);o.stop(t+d+.05)}
-function pad(t,n,d,v){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=mf(n);
+function pad(t,n,d,v,type='sine'){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=mf(n);
   g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(v,t+d*.3);g.gain.linearRampToValueAtTime(.0001,t+d);
   o.connect(g).connect(MG);o.start(t);o.stop(t+d+.05)}
 function hat(t,v){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='highpass';f.frequency.value=7000;
   g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+.05);s.connect(f).connect(g).connect(MG);s.start(t);s.stop(t+.06)}
+function snare(t){const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NB;f.type='bandpass';f.frequency.value=1800;
+  g.gain.setValueAtTime(.09,t);g.gain.exponentialRampToValueAtTime(.0001,t+.1);s.connect(f).connect(g).connect(MG);s.start(t);s.stop(t+.11)}
 function kick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(140,t);o.frequency.exponentialRampToValueAtTime(45,t+.12);
   g.gain.setValueAtTime(.22,t);g.gain.exponentialRampToValueAtTime(.0001,t+.18);o.connect(g).connect(MG);o.start(t);o.stop(t+.2)}
-function mStepAt(t){
-  const c=songCfg(song),bar=Math.floor(mStep/16),s=mStep%16,ch=c.p[bar%4].map(n=>n+c.tr),sd=60/c.bpm/4;
-  if(s===0)for(const n of ch)pad(t,n,sd*16,.02);
-  if(s===0||s===8||(s===14&&bar%2))mv_(t,ch[0]-12,sd*(s===14?2:6),'triangle',.12);
-  if(s%2===0)mv_(t,ch[[0,1,2,1,0,2,1,2][s/2]]+12,sd*1.6,'square',.016);
-  if(c.lead&&[0,3,6,10,12].includes(s)){const h=hash((bar%8)*16+s+song*31);if(h>.3)mv_(t,ch[Math.floor(hash(h*99)*3)]+24,sd*(s===12?4:2.5),'triangle',.045)}
-  if(c.drums){if(s%8===0)kick(t);if(s%4===2)hat(t,.03);if(s===12)hat(t,.06)}
+// a pitch slide, for cave drips, clock ticks and marsh boings
+function slide(t,f1,f2,d,type,v){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g).connect(MG);o.start(t);o.stop(t+d+.02)}
+function mStepAt(t0){
+  const c=songCfg(song),y=c.y,bar=Math.floor(mStep/16),s=mStep%16,ch=c.p[bar%4].map(n=>n+c.tr),sd=60/c.bpm/4,t=t0+(s%2?sd*y.swing:0);
+  if(s===0&&y.pad.v)for(const n of ch)pad(t,n,sd*16,y.pad.v,y.pad.w);
+  if(y.bass.includes(s))mv_(t,(y.bassAlt&&s===8?ch[2]-24:ch[0]-12),sd*y.bassLen,y.bassW,y.bassV);
+  else if(y.bassFill&&s===14&&bar%2)mv_(t,ch[0]-12,sd*2,y.bassW,y.bassV);
+  const a=y.arp;if(a&&s%a.every===0){const n=ch[a.pat[(s/a.every)%a.pat.length]%ch.length]+a.oct;mv_(t,n,sd*a.len,a.w,a.v);if(a.echo)mv_(t+sd*3,n,sd*a.len,a.w,a.v*.35)}
+  if(y.stab&&y.stab.steps.includes(s))for(const n of ch)mv_(t,n,sd*.8,y.stab.w,y.stab.v);
+  const ld=y.lead;if(c.lead&&ld.steps.includes(s)){const h=hash((bar%8)*16+s+song*31);if(h>.3){const n=ch[Math.floor(hash(h*99)*3)]+ld.oct,d=sd*(ld.len||(s===12?4:2.5));mv_(t,n,d,ld.w,ld.v);if(ld.echo)mv_(t+sd*3,n,d,ld.w,ld.v*.35)}}
+  if(c.drums){if(y.kick.includes(s))kick(t);if(y.hat.includes(s))hat(t,.03);if(y.hatAcc.includes(s))hat(t,.06);if(y.snare.includes(s))snare(t)}
+  if(y.tick&&s%4===0)slide(t,s%8?1300:1800,s%8?1200:1650,.05,'sine',.05);
+  if(y.drip&&s===5&&hash(bar*7.3+song)>.5)slide(t,2400,900,.12,'sine',.035);
+  if(y.boing&&s===10&&bar%2)slide(t,220,520,.18,'triangle',.06);
   mStep++;return sd;
 }
 function mTick(){
