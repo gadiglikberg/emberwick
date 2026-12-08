@@ -604,8 +604,8 @@ if(!Array.isArray(S.own))S.own=['ember'];
 if(!S.skin||!S.own.includes(S.skin))S.skin='ember';
 while(S.best[S.u[0]-1]&&S.u[0]<10)S.u[0]++;
 while(S.u.length<WORLDS.length)S.u.push(1);
-// Night Forest and Rainbow Reach are always open; each later world opens when the one before it is finished
-const worldOpen=w=>w<2||S.u[w]>1||!!S.best[(w-1)*10+9];
+// The Night Forest is open from the start; every other world opens when the one before it is finished
+const worldOpen=w=>w===0||S.u[w]>1||!!S.best[(w-1)*10+9];
 const save=()=>{try{localStorage.setItem('emberwick-1',JSON.stringify(S))}catch(e){}};
 
 /* ---------- Sound ---------- */
