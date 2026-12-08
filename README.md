@@ -1,6 +1,8 @@
 # Emberwick
 
-A small browser platformer. Guide a flame spirit through two worlds, the Night Forest and Rainbow Reach, with ten paths each. Gather embers, squash beetles, and light the lantern at the end of each path.
+A small browser platformer. Guide a flame spirit through ten worlds with ten paths each. Gather embers, squash beetles, and light the lantern at the end of each path.
+
+The worlds are Night Forest, Rainbow Reach, Ember Caverns, Frostpeak, 1900, Clockwork Tower, Sunscorch Dunes, Stormspire, Mushroom Marsh and Starfall Void. Each one has its own twist: low cave roofs, slippery ice, an old city reached by time machine, blinking clock blocks, wide desert gaps, wind, giant mushrooms and almost no gravity. Night Forest and Rainbow Reach are open from the start, and every later world opens when you light the last lantern of the world before it.
 
 ## Play
 
