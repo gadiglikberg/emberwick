@@ -8,7 +8,7 @@ Open `index.html` in any modern browser. There is no build step and nothing to i
 
 ## Ember Shop
 
-Every path you finish adds the embers you gathered to your purse. Open the shop from the path map to trade them for new flame skins, from Blue Wisp (25 embers) to the colour-cycling Prism Flame (300).
+Every path you finish adds the embers you gathered to your purse. Open the shop from the path map to trade them for new flame skins, from Blue Wisp (25 embers) to the colour-cycling Prism Flame (300). The Infinite Flame (400) also gives you one extra jump in mid-air: a triple jump once double jump unlocks.
 
 ## Controls
 
