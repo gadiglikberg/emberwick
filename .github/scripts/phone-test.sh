@@ -22,6 +22,9 @@ PY
 adb install -r "$1" || exit 1
 adb shell am start -W -n $PKG/.MainActivity
 sleep 20
+shot 0-first-launch
+# Android shows a one-time "Viewing full screen" tip the first time; close it like a person would
+G=$(center "Got it"); [ -n "$G" ] && { echo "Closing the full screen tip"; adb shell input tap $G; sleep 2; }
 shot 1-menu
 adb shell wm size | tee shots/screen-size.txt
 
