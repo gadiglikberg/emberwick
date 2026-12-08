@@ -6,6 +6,10 @@ A small browser platformer. Guide a flame spirit through two worlds, the Night F
 
 Open `index.html` in any modern browser. There is no build step and nothing to install.
 
+## Ember Shop
+
+Every path you finish adds the embers you gathered to your purse. Open the shop from the path map to trade them for new flame skins, from Blue Wisp (25 embers) to the colour-cycling Prism Flame (300).
+
 ## Controls
 
 | Action | Keys |
