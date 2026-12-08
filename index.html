@@ -129,6 +129,24 @@ body.fs .pad button.on{background:#ffd27a66;border-color:var(--gold)}
 @media (orientation:portrait){body.fs canvas{object-position:50% 30%}
   body.fs #rot{display:block;position:fixed;left:16px;right:16px;top:calc(30vh + 28vw + 16px);z-index:11;text-align:center;color:var(--mute);font-weight:800;pointer-events:none}
   body.fs .pad button{width:88px;height:88px}}
+/* Android app (index.html?app=1): the stage is the whole screen all the time, sideways */
+.cred{display:none}
+html.app body{overflow:hidden;background:#05020a}
+html.app .wrap{padding:0}
+html.app header,html.app .help,html.app footer,html.app #rot{display:none!important}
+html.app .stage{position:fixed;inset:0;border-radius:0;box-shadow:none;background:#05020a}
+html.app .stage::before{display:none}
+html.app canvas{object-fit:contain}
+html.app .tools{top:max(8px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+html.app .ov{overflow-y:auto;overscroll-behavior:contain;align-items:center;align-items:safe center;
+  padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+html.app .card{padding:10px 16px;gap:8px}
+html.app #menu .card h2{display:none}
+html.app .map{width:min(100%,calc((100dvh - 190px)*1000/420));margin-inline:auto}
+html.app .cred{display:block;color:var(--mute);font-size:12px;font-weight:700;margin-top:-2px}
+html.app .cred b{color:var(--gold)}
+html.app .node .nm{display:none}html.app .node{width:36px;height:36px;font-size:16px;border-width:2px}
+html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
 </style></head><body>
 <main class="wrap">
   <header>
@@ -153,6 +171,7 @@ body.fs .pad button.on{background:#ffd27a66;border-color:var(--gold)}
           <div class="pk"><b id="pkN"></b><small id="pkS"></small></div>
           <div class="btns"><button id="bShop" aria-label="Ember shop"><span class="dot" aria-hidden="true"></span><span id="purse">0</span><span class="sep">·</span>Shop</button><button id="bAdm1000" hidden><span class="dot" aria-hidden="true"></span>Add 1000 coins</button><button class="go" id="bPlay">Play</button></div>
         </div>
+        <small class="cred">Made by <b>yonatanglikberg</b></small>
       </div>
     </div>
 
@@ -222,7 +241,9 @@ const cv=$('cv'),ctx=cv.getContext('2d');
 const VW=960,VH=540,T=32,SC=2;cv.width=VW*SC;cv.height=VH*SC;
 const GRAV=.55,MAXF=12,MAXV=4.4,JUMP=-10.8,DJ=-9.6,SPRING=-17,DASHV=9.5,DASHT=11;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const TOUCH=matchMedia('(pointer:coarse)').matches;
+// ?app=1 means we are inside the Android app
+const APP=/[?&]app=1(&|$)/.test(location.search);if(APP)document.documentElement.classList.add('app');
+const TOUCH=APP||matchMedia('(pointer:coarse)').matches;
 // On phones the first hints talk about the on-screen buttons instead of keys
 const tHint=h=>!TOUCH||!h?h:h.replace('Move with the arrow keys, jump with Space.','Slide your thumb on the arrows to move, tap Jump to jump.').replace('Press Shift or X to burst forward','Tap Dash to burst forward');
 const PAL=[
@@ -830,7 +851,7 @@ const OV=['menu','pause','clear','shop'];
 function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
   // Phones: full screen while playing, buttons only while the flame can move
   const fs=TOUCH&&(id===null||id==='pause'||id==='clear');document.body.classList.toggle('fs',fs);$('pad').hidden=TOUCH&&id!==null;
-  if(fs&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
+  if(fs&&!APP&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
 function fmt(f){const s=f/60,m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')}
 
 let MW=0;try{MW=parseInt(localStorage.getItem('emberwick-world'))||0}catch(e){}
@@ -1340,6 +1361,10 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{const m=KM[e.code];if(m)K[m]=0});
 addEventListener('blur',()=>{K.l=K.r=K.j=K.d=0;pause()});
+// Android app hooks: the back button steps out one screen at a time; false means leave the app
+window.emberBack=()=>{if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
+  if(state==='play'){pause();return true}if(state==='pause'){resume();return true}if(state==='clear'){menu();return true}return false};
+window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 // Move pad: one area for both arrows, so a thumb can slide from left to right without lifting
 {const mv=$('padMove');let id=null;
