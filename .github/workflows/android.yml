@@ -22,7 +22,7 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Put the game inside the app
-        run: mkdir -p android/app/src/main/assets && cp index.html android/app/src/main/assets/index.html
+        run: python3 .github/scripts/bundle-game.py
       - name: Load the signing key (if the repo has one)
         env:
           KS_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}

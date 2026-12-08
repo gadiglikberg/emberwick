@@ -34,12 +34,17 @@ popups() {
 }
 
 adb install -r "$1" || exit 1
+# Play offline, like a phone with no signal: the app must not need the internet
+adb shell svc wifi disable; adb shell svc data disable
 adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell am start -W -n $PKG/.MainActivity
 sleep 20
 shot 0-first-launch
 popups
 shot 1-menu
+# A blank screen compresses to a tiny PNG; a drawn game screen is much bigger
+not_blank() { [ "$(stat -c %s "shots/$1.png")" -gt 60000 ] || { echo "Screen $1 looks blank"; exit 1; }; }
+not_blank 1-menu
 echo "Screen ${W}x${H}"
 
 P=$(center "Play" 0.93 0.81); echo "Play at: $P"
@@ -47,6 +52,7 @@ adb shell input tap $P
 sleep 4
 popups
 shot 2-playing
+not_blank 2-playing
 
 R=$(center "Move right" 0.195 0.87); J=$(center "Jump" 0.94 0.87); echo "Right: $R  Jump: $J"
 adb shell input swipe $R $R 1800
@@ -60,6 +66,8 @@ shot 4-back-pauses
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 shot 5-back-resumes
+not_blank 5-back-resumes
+adb shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" || { echo "The app closed after Back"; exit 1; }
 
 adb logcat -d > shots/logcat.txt
 grep -E "Uncaught|chromium.*Console" shots/logcat.txt > shots/js-messages.txt || true

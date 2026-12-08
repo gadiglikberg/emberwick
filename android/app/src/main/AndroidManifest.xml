@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Only used to load the game's fonts -->
-    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- No permissions: the game and its fonts are bundled, so it runs offline -->
     <application
         android:label="Emberwick"
         android:icon="@mipmap/ic_launcher"
