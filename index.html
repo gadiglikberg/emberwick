@@ -96,6 +96,7 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .perk{font:800 11px/1 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#12063a;background:linear-gradient(90deg,#9ffcff,#c9a6ff);border-radius:999px;padding:4px 8px}
 .skin small{color:var(--mute);font-size:13px;line-height:1.3;min-height:2.6em}
 .skin button{width:100%;margin-top:4px;padding:6px 10px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.skin.lk canvas{opacity:.35;filter:grayscale(.8)}
 .skin button.own{background:transparent;color:var(--gold);border-color:var(--gold)}
 .adm{position:absolute;left:10px;right:10px;top:10px;z-index:5;background:#0d0716f2;border:1.5px solid var(--gold);border-radius:12px;padding:10px 12px;display:grid;gap:8px;font:600 14px/1.45 ui-monospace,Consolas,monospace;box-shadow:0 12px 40px #000a}
 .adm h3{margin:0;font:800 13px Nunito,sans-serif;color:var(--gold);letter-spacing:.06em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
@@ -764,6 +765,9 @@ const SKINS=[
   {id:'ironbark',n:'Ironbark Flame',p:1000,a:'#e3c39b',b:'#5b3a1e',in:'#f3dfc2',gl:'200,150,90',eye:'#ffe066',rim:'#f3dfc2',perk:'Spike-proof',d:'Thorns and crystals cannot hurt you.'}];
 SKINS.sort((a,b)=>a.p-b.p);
 const SK=()=>SKINS.find(s=>s.id===S.skin)||SKINS[0];
+// Each tab is a chain in price order: a skin can only be bought once the one before it is owned
+const prevSkin=s=>{const l=SKINS.filter(k=>!!k.perk===!!s.perk),i=l.indexOf(s);return i>0?l[i-1]:null};
+const lockedBy=s=>{const q=prevSkin(s);return q&&!S.own.includes(q.id)?q:null};
 // Air jumps: 1 once double jump unlocks, plus 1 more while wearing the Infinite Flame
 const airJ=()=>(L&&(L.d.ab&1)?1:0)+(S.skin==='infinite'?1:0);
 const has=id=>S.skin===id;
@@ -820,11 +824,12 @@ function closeShop(){shopOpen=false;$('purse').textContent=S.coins;show('menu');
 function renderShop(focusId){
   $('purse2').textContent=S.coins;
   for(const [id,t] of [['stP','power'],['stC','colour']]){const b=$(id),on=shopTab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
-  $('skins').innerHTML=SKINS.filter(s=>(shopTab==='power')===!!s.perk).map(s=>{const own=S.own.includes(s.id),on=S.skin===s.id,need=s.p-S.coins;
+  $('skins').innerHTML=SKINS.filter(s=>(shopTab==='power')===!!s.perk).map(s=>{const own=S.own.includes(s.id),on=S.skin===s.id,need=s.p-S.coins,lk=!own&&lockedBy(s);
     const btn=on?`<button class="own" data-id="${s.id}" disabled>Wearing</button>`
       :own?`<button data-id="${s.id}" data-act="wear">Wear</button>`
+      :lk?`<button data-id="${s.id}" disabled aria-label="${s.n} is locked. Buy ${lk.n} first">🔒 Locked</button>`
       :`<button class="go" data-id="${s.id}" data-act="buy" ${need>0?'disabled':''} aria-label="Buy ${s.n} for ${s.p} embers${need>0?`, need ${need} more`:''}"><span class="dot" aria-hidden="true"></span>${s.p}</button>`;
-    return `<div class="skin${on?' on':''}"><canvas width="128" height="152" data-sk="${s.id}" aria-hidden="true"></canvas><b>${s.n}</b>${s.perk?`<span class="perk">${s.perk}</span>`:''}<small>${!own&&need>0?`${need} more embers needed`:s.d}</small>${btn}</div>`}).join('');
+    return `<div class="skin${on?' on':''}${lk?' lk':''}"><canvas width="128" height="152" data-sk="${s.id}" aria-hidden="true"></canvas><b>${s.n}</b>${s.perk?`<span class="perk">${s.perk}</span>`:''}<small>${lk?`Buy ${lk.n} first`:!own&&need>0?`${need} more embers needed`:s.d}</small>${btn}</div>`}).join('');
   drawPreviews();
   if(focusId){const b=$('skins').querySelector(`button[data-id="${focusId}"]`);if(b)b.focus({preventScroll:true})}
 }
@@ -835,7 +840,7 @@ function drawPreviews(){
     x.setTransform(3,0,0,3,64,140);drawFlame(x,s,RM?0:Math.sin(frame*.05+s.p)*2,RM?0:Math.sin(frame*.35+s.p)*2,1,(frame+s.p)%220<6,null)}
 }
 function shopAct(e){const b=e.target.closest('button[data-act]');if(!b)return;const s=SKINS.find(k=>k.id===b.dataset.id);if(!s)return;au();
-  if(b.dataset.act==='buy'){if(S.coins<s.p||S.own.includes(s.id))return;S.coins-=s.p;S.own.push(s.id);S.skin=s.id;SFX.win();$('shopMsg').textContent=`Bought ${s.n}. You are now wearing it.`}
+  if(b.dataset.act==='buy'){if(S.coins<s.p||S.own.includes(s.id)||lockedBy(s))return;S.coins-=s.p;S.own.push(s.id);S.skin=s.id;SFX.win();$('shopMsg').textContent=`Bought ${s.n}. You are now wearing it.`}
   else{S.skin=s.id;SFX.check();$('shopMsg').textContent=`Now wearing ${s.n}.`}
   save();renderShop(s.id)}
 
