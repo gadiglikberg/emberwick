@@ -1095,15 +1095,16 @@ function sha256(str){
     h=h.map((v,i)=>(v+[A,B,C,D,E,F,G,Hh][i])>>>0)}
   return h.map(v=>v.toString(16).padStart(8,'0')).join('')}
 const adminOk=k=>!!k&&sha256('emberwick-admin:'+k)===ADMIN_HASH;
-let ADMIN=false;
-{let k=null;try{k=localStorage.getItem('emberwick-admin')}catch(e){}
+let ADMIN=false,admMem=null;
+// Runs on load and whenever the #admin=... part of the link changes (pasting the link into an open tab does not reload the page)
+function checkAdmin(){let k=admMem;try{k=localStorage.getItem('emberwick-admin')??admMem}catch(e){}
  const m=location.hash.match(/^#admin=(.+)$/);
  if(m){const v=decodeURIComponent(m[1]);
-   if(v==='off'){k=null;try{localStorage.removeItem('emberwick-admin')}catch(e){}}
-   else if(adminOk(v)){k=v;try{localStorage.setItem('emberwick-admin',v)}catch(e){}}
+   if(v==='off'){k=admMem=null;try{localStorage.removeItem('emberwick-admin')}catch(e){}}
+   else if(adminOk(v)){k=admMem=v;try{localStorage.setItem('emberwick-admin',v)}catch(e){}}
    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
- ADMIN=adminOk(k)}
-$('bAdm1000').hidden=!ADMIN;
+ ADMIN=adminOk(k);$('bAdm1000').hidden=!ADMIN;try{if(!ADMIN&&admOpen)admToggle()}catch(e){}}
+checkAdmin();addEventListener('hashchange',checkAdmin);
 $('bAdm1000').onclick=()=>{if(!ADMIN)return;au();S.coins+=1000;save();const p=$('purse');p.textContent=S.coins;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop');SFX.win()};
 
 /* ---------- Admin console (press ` to open) ---------- */
