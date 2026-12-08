@@ -79,6 +79,8 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff6dc 0 25%,#ffd27a 30%);box-shadow:0 0 8px #ffa050cc;vertical-align:-1px}
 #bShop{display:inline-flex;align-items:center;gap:7px;font-variant-numeric:tabular-nums}
 #bShop .sep{color:var(--mute)}
+#bAdm1000{display:inline-flex;align-items:center;gap:6px;border-color:var(--gold);color:var(--gold)}
+#purse.pop{animation:pop .5s ease-out}@keyframes pop{40%{transform:scale(1.35);color:var(--gold)}}
 .shopc{max-height:100%;overflow-y:auto;align-self:stretch;align-content:start}
 .shopH{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap}
 .purse{display:inline-flex;align-items:center;gap:8px;background:#1a0f29b8;border:1.5px solid var(--line);border-radius:999px;padding:6px 14px;color:var(--mute);font-weight:800}
@@ -126,7 +128,7 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
         <div class="map" id="map"><div id="mapArt"></div><div id="mapNodes"></div></div>
         <div class="pick">
           <div class="pk"><b id="pkN"></b><small id="pkS"></small></div>
-          <div class="btns"><button id="bShop" aria-label="Ember shop"><span class="dot" aria-hidden="true"></span><span id="purse">0</span><span class="sep">·</span>Shop</button><button class="go" id="bPlay">Play</button></div>
+          <div class="btns"><button id="bShop" aria-label="Ember shop"><span class="dot" aria-hidden="true"></span><span id="purse">0</span><span class="sep">·</span>Shop</button><button id="bAdm1000" hidden><span class="dot" aria-hidden="true"></span>+1000</button><button class="go" id="bPlay">Play</button></div>
         </div>
       </div>
     </div>
@@ -1014,7 +1016,7 @@ function draw(){
 /* ---------- Input ---------- */
 const KM={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'j',ArrowUp:'j',KeyW:'j',KeyZ:'j',ShiftLeft:'d',ShiftRight:'d',KeyX:'d'};
 addEventListener('keydown',e=>{
-  if(e.code==='Backquote'||(admOpen&&e.code==='Escape')){e.preventDefault();admToggle();return}
+  if(ADMIN&&(e.code==='Backquote'||(admOpen&&e.code==='Escape'))){e.preventDefault();admToggle();return}
   if(admOpen)return;
   au();const m=KM[e.code];
   if(m&&state==='play'){e.preventDefault();if(!K[m]&&!e.repeat&&(m==='j'||m==='d'))Q[m]=1;K[m]=1}
@@ -1048,11 +1050,39 @@ $('bShop').onclick=()=>{au();openShop()};$('bShopBack').onclick=closeShop;$('ski
 $('bP').onclick=()=>state==='play'?pause():resume();$('bM').onclick=()=>{au();setMute(!muted)};
 
 /* ---------- Loop ---------- */
+/* ---------- Admin access ---------- */
+// Only the SHA-256 hash of the admin key is stored here. Open the game once with #admin=<key>
+// at the end of the link and this browser remembers it; #admin=off forgets it.
+const ADMIN_HASH='dcb21755ac91291e455129e084a3f7145fb80d5836a735a4cae31cf185bb2bcb';
+function sha256(str){
+  const K=[0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+  const b=new TextEncoder().encode(str),l=b.length,n=((l+9+63)>>6)<<6,m=new Uint8Array(n);m.set(b);m[l]=0x80;
+  const dv=new DataView(m.buffer);dv.setUint32(n-4,l*8);dv.setUint32(n-8,Math.floor(l/0x20000000));
+  let h=[0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];const w=new Uint32Array(64),r=(x,k)=>(x>>>k)|(x<<(32-k));
+  for(let o=0;o<n;o+=64){for(let i=0;i<16;i++)w[i]=dv.getUint32(o+i*4);
+    for(let i=16;i<64;i++){const a=w[i-15],c=w[i-2];w[i]=(w[i-16]+(r(a,7)^r(a,18)^(a>>>3))+w[i-7]+(r(c,17)^r(c,19)^(c>>>10)))>>>0}
+    let [A,B,C,D,E,F,G,Hh]=h;
+    for(let i=0;i<64;i++){const t1=(Hh+(r(E,6)^r(E,11)^r(E,25))+((E&F)^(~E&G))+K[i]+w[i])>>>0,t2=((r(A,2)^r(A,13)^r(A,22))+((A&B)^(A&C)^(B&C)))>>>0;
+      Hh=G;G=F;F=E;E=(D+t1)>>>0;D=C;C=B;B=A;A=(t1+t2)>>>0}
+    h=h.map((v,i)=>(v+[A,B,C,D,E,F,G,Hh][i])>>>0)}
+  return h.map(v=>v.toString(16).padStart(8,'0')).join('')}
+const adminOk=k=>!!k&&sha256('emberwick-admin:'+k)===ADMIN_HASH;
+let ADMIN=false;
+{let k=null;try{k=localStorage.getItem('emberwick-admin')}catch(e){}
+ const m=location.hash.match(/^#admin=(.+)$/);
+ if(m){const v=decodeURIComponent(m[1]);
+   if(v==='off'){k=null;try{localStorage.removeItem('emberwick-admin')}catch(e){}}
+   else if(adminOk(v)){k=v;try{localStorage.setItem('emberwick-admin',v)}catch(e){}}
+   try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+ ADMIN=adminOk(k)}
+$('bAdm1000').hidden=!ADMIN;
+$('bAdm1000').onclick=()=>{if(!ADMIN)return;au();S.coins+=1000;save();const p=$('purse');p.textContent=S.coins;p.classList.remove('pop');void p.offsetWidth;p.classList.add('pop');SFX.win()};
+
 /* ---------- Admin console (press ` to open) ---------- */
 // Everything here runs in the player's own browser and only changes their own save.
 let admOpen=false,GOD=false;const admHist=[];let admH=0;
 function admPrint(t,c){const d=document.createElement('div');if(c)d.className=c;d.textContent=t;$('admLog').append(d);$('admLog').scrollTop=1e9}
-function admToggle(){admOpen=!admOpen;$('adm').hidden=!admOpen;K.l=K.r=K.j=K.d=0;
+function admToggle(){if(!ADMIN&&!admOpen)return;admOpen=!admOpen;$('adm').hidden=!admOpen;K.l=K.r=K.j=K.d=0;
   if(admOpen){if(!$('admLog').childElementCount)admPrint('Type help to list commands.');$('admIn').value='';$('admIn').focus({preventScroll:true})}
   else cv.focus({preventScroll:true})}
 const ADM={
