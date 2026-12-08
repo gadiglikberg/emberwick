@@ -91,6 +91,7 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .skin.on{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 24px -8px var(--gold)}
 .skin canvas{position:static;width:64px;height:76px}
 .skin b{font:400 17px/1.15 'Lilita One',sans-serif}
+.new{font:800 10px/1 Nunito,sans-serif;letter-spacing:.06em;background:#ff5c8a;color:#fff;border-radius:999px;padding:3px 6px;margin-left:4px;vertical-align:2px}
 .perk{font:800 11px/1 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#12063a;background:linear-gradient(90deg,#9ffcff,#c9a6ff);border-radius:999px;padding:4px 8px}
 .skin small{color:var(--mute);font-size:13px;line-height:1.3;min-height:2.6em}
 .skin button{width:100%;margin-top:4px;padding:6px 10px;min-height:40px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
@@ -160,7 +161,8 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
       <div class="card shopc" role="dialog" aria-labelledby="shopT">
         <div class="shopH"><h2 id="shopT">Ember Shop</h2><div class="purse"><span class="dot" aria-hidden="true"></span><b id="purse2">0</b> embers</div></div>
         <p>Finish a path to add the embers you gathered to your purse, then trade them for a new flame.</p>
-        <div class="skins" id="skins"></div>
+        <div class="tabs" id="shopTabs" role="tablist" aria-label="Flame types"><button id="stP" role="tab">Power flames <span class="new">NEW</span></button><button id="stC" role="tab">Colour flames</button></div>
+        <div class="skins" id="skins" role="tabpanel"></div>
         <div class="btns"><button class="go" id="bShopBack">Back to paths</button></div>
         <p class="sr" id="shopMsg" aria-live="polite"></p>
       </div>
@@ -648,12 +650,13 @@ function menu(){
 }
 
 /* ---------- Ember shop ---------- */
-let shopOpen=false;
-function openShop(){shopOpen=true;renderShop();show('shop');$('bShopBack').focus({preventScroll:true})}
+let shopOpen=false,shopTab='power';
+function openShop(){shopOpen=true;renderShop();show('shop');document.querySelector('.shopc').scrollTop=0;$('bShopBack').focus({preventScroll:true})}
 function closeShop(){shopOpen=false;$('purse').textContent=S.coins;show('menu');$('bShop').focus({preventScroll:true})}
 function renderShop(focusId){
   $('purse2').textContent=S.coins;
-  $('skins').innerHTML=SKINS.map(s=>{const own=S.own.includes(s.id),on=S.skin===s.id,need=s.p-S.coins;
+  for(const [id,t] of [['stP','power'],['stC','colour']]){const b=$(id),on=shopTab===t;b.setAttribute('aria-selected',String(on));b.tabIndex=on?0:-1}
+  $('skins').innerHTML=SKINS.filter(s=>(shopTab==='power')===!!s.perk).map(s=>{const own=S.own.includes(s.id),on=S.skin===s.id,need=s.p-S.coins;
     const btn=on?`<button class="own" data-id="${s.id}" disabled>Wearing</button>`
       :own?`<button data-id="${s.id}" data-act="wear">Wear</button>`
       :`<button class="go" data-id="${s.id}" data-act="buy" ${need>0?'disabled':''} aria-label="Buy ${s.n} for ${s.p} embers${need>0?`, need ${need} more`:''}"><span class="dot" aria-hidden="true"></span>${s.p}</button>`;
@@ -1070,6 +1073,8 @@ $('bNext').onclick=()=>{if(L.i===9)MW=1;start(Math.min(L.i+1,LEVELS.length-1))};
 for(let w=0;w<2;w++)$('tw'+w).onclick=()=>{if(MW!==w){MW=w;menu()}};
 $('tabs').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){MW=1-MW;menu();$('tw'+MW).focus()}});$('bAgain').onclick=()=>start(L.i);
 $('bShop').onclick=()=>{au();openShop()};$('bShopBack').onclick=closeShop;$('skins').addEventListener('click',shopAct);
+$('stP').onclick=()=>{shopTab='power';renderShop()};$('stC').onclick=()=>{shopTab='colour';renderShop()};
+$('shopTabs').addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){shopTab=shopTab==='power'?'colour':'power';renderShop();$(shopTab==='power'?'stP':'stC').focus()}});
 $('bP').onclick=()=>state==='play'?pause():resume();$('bM').onclick=()=>{au();setMute(!muted)};
 
 /* ---------- Loop ---------- */
