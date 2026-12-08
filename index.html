@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Emberwick</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
@@ -110,6 +110,24 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:600px){.skins{grid-template-columns:repeat(2,minmax(0,1fr))}.skin small{display:none}}
 @media (max-width:600px){.tools{top:6px;right:6px;gap:6px}.tools button{width:34px;height:34px;min-height:34px;border-radius:9px}.lv{grid-template-columns:repeat(2,minmax(0,1fr))}.lv button{padding:8px 10px}.lv b{font-size:15px}}
+/* Phones: while playing, the stage fills the screen and the buttons float over it */
+button{touch-action:manipulation}
+.stage,.pad{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+@media (pointer:coarse){.help{display:none}}
+#rot{display:none}
+body.fs{overflow:hidden}
+body.fs .stage{position:fixed;inset:0;z-index:10;border-radius:0;box-shadow:none;background:#05020a}
+body.fs .stage::before{display:none}
+body.fs canvas{object-fit:contain}
+body.fs .tools{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+body.fs .pad{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:11;align-items:flex-end;pointer-events:none;
+  padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+body.fs .pad>div{pointer-events:auto}
+body.fs .pad button{width:78px;height:78px;background:#24153a8c;border-color:#ffffff4d;font-size:16px}
+body.fs .pad button.on{background:#ffd27a66;border-color:var(--gold)}
+@media (orientation:portrait){body.fs canvas{object-position:50% 30%}
+  body.fs #rot{display:block;position:fixed;left:16px;right:16px;top:calc(30vh + 28vw + 16px);z-index:11;text-align:center;color:var(--mute);font-weight:800;pointer-events:none}
+  body.fs .pad button{width:88px;height:88px}}
 </style></head><body>
 <main class="wrap">
   <header>
@@ -172,7 +190,7 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
   </div>
 
   <div class="pad" id="pad">
-    <div>
+    <div id="padMove">
       <button data-k="l" aria-label="Move left"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z" fill="currentColor"/></svg></button>
       <button data-k="r" aria-label="Move right"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M8 4l10 8-10 8z" fill="currentColor"/></svg></button>
     </div>
@@ -181,6 +199,8 @@ kbd{font:800 13px Nunito,sans-serif;background:var(--panel);border:1px solid var
       <button data-k="j" aria-label="Jump">Jump</button>
     </div>
   </div>
+
+  <p id="rot">Turn your phone sideways for a bigger view</p>
 
   <section class="help" aria-label="Controls">
     <div><strong>Move</strong><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd></div>
@@ -200,6 +220,9 @@ const cv=$('cv'),ctx=cv.getContext('2d');
 const VW=960,VH=540,T=32,SC=2;cv.width=VW*SC;cv.height=VH*SC;
 const GRAV=.55,MAXF=12,MAXV=4.4,JUMP=-10.8,DJ=-9.6,SPRING=-17,DASHV=9.5,DASHT=11;
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const TOUCH=matchMedia('(pointer:coarse)').matches;
+// On phones the first hints talk about the on-screen buttons instead of keys
+const tHint=h=>!TOUCH||!h?h:h.replace('Move with the arrow keys, jump with Space.','Slide your thumb on the arrows to move, tap Jump to jump.').replace('Press Shift or X to burst forward','Tap Dash to burst forward');
 const PAL=[
   {stone:'#2b1d3a',stone2:'#3a2950',edge:'#1d1328',moss:'#3f8f7a',moss2:'#7ed6b2',wood:'#8b5a3c',wood2:'#b47c52',peg:'#5a3626',thorn:'#e8d6f7',thornB:'#5b3f73',crum:'#584370',crum2:'#7a6294',
    log:'#5e3f2b',ring:'#8a6142',post:'#3b2a4f',roof:'#2a1c3a',unlit:'#4b3863',bug:'#24162f',legs:'#120a1a',sheen:'#4fb99a',bat:'#1a0f24',vig:'rgba(12,5,20,.6)'},
@@ -802,7 +825,10 @@ const dust=(x,y,n)=>puff(x,y,n,{a:-Math.PI/2,sp:2.6,v:1.6,c:'#9a86b3',s:3,g:.02,
 
 /* ---------- Flow ---------- */
 const OV=['menu','pause','clear','shop'];
-function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause')}
+function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
+  // Phones: full screen while playing, buttons only while the flame can move
+  const fs=TOUCH&&(id===null||id==='pause'||id==='clear');document.body.classList.toggle('fs',fs);$('pad').hidden=TOUCH&&id!==null;
+  if(fs&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
 function fmt(f){const s=f/60,m=Math.floor(s/60);return m+':'+(s%60).toFixed(1).padStart(4,'0')}
 
 let MW=0;try{MW=parseInt(localStorage.getItem('emberwick-world'))||0}catch(e){}
@@ -923,7 +949,7 @@ function pickInfo(){
 }
 function start(i){
   L=build(i);setWorld(L.wd);P=mkP(L.start.x,L.start.y);L.resp={x:P.x,y:P.y};parts=[];setSong(i);
-  state='play';banner=160;toast={t:L.d.hint?460:0,s:L.d.hint};K.l=K.r=K.j=K.d=0;Q.j=Q.d=0;
+  state='play';banner=160;toast={t:L.d.hint?460:0,s:tHint(L.d.hint)};K.l=K.r=K.j=K.d=0;Q.j=Q.d=0;
   cam(true);show(null);cv.focus({preventScroll:true});
 }
 function pause(){if(state!=='play')return;state='pause';show('pause');$('bRes').focus({preventScroll:true})}
@@ -1284,7 +1310,7 @@ function hud(){
     ctx.font='800 17px Nunito,sans-serif';ctx.lineWidth=5;ctx.strokeText(`${WORLDS[L.wd]} · Path ${L.k+1}`,VW/2,VH*.3-44);ctx.fillStyle='#fbefff';ctx.fillText(`${WORLDS[L.wd]} · Path ${L.k+1}`,VW/2,VH*.3-44);
     ctx.font='52px "Lilita One",sans-serif';ctx.lineWidth=8;ctx.strokeText(L.d.n,VW/2,VH*.3);ctx.fillStyle='#ffd27a';ctx.fillText(L.d.n,VW/2,VH*.3);ctx.globalAlpha=1}
   if(toast.t&&toast.s){const a=Math.min(1,toast.t/40);ctx.globalAlpha=a;ctx.font='600 18px Nunito,sans-serif';const w=Math.min(VW-40,ctx.measureText(toast.s).width+40);
-    ctx.fillStyle='rgba(23,13,34,.82)';rr(VW/2-w/2,VH-70,w,44,22);ctx.fill();ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(toast.s,VW/2,VH-42,VW-80);ctx.globalAlpha=1;ctx.textAlign='left'}
+    ctx.fillStyle='rgba(23,13,34,.82)';const ty=TOUCH?VH-170:VH-70;rr(VW/2-w/2,ty,w,44,22);ctx.fill();ctx.fillStyle=C.ink;ctx.textAlign='center';ctx.fillText(toast.s,VW/2,ty+28,VW-80);ctx.globalAlpha=1;ctx.textAlign='left'}
 }
 function draw(){
   ctx.setTransform(SC,0,0,SC,0,0);sky();
@@ -1313,7 +1339,15 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{const m=KM[e.code];if(m)K[m]=0});
 addEventListener('blur',()=>{K.l=K.r=K.j=K.d=0;pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
-for(const b of document.querySelectorAll('#pad button')){const k=b.dataset.k;
+// Move pad: one area for both arrows, so a thumb can slide from left to right without lifting
+{const mv=$('padMove');let id=null;
+  const dir=e=>{const b=mv.getBoundingClientRect(),d=e.clientX<b.left+b.width/2?'l':'r';K.l=+(d==='l');K.r=+(d==='r');for(const x of mv.children)x.classList.toggle('on',x.dataset.k===d)};
+  const off=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=0;for(const x of mv.children)x.classList.remove('on')};
+  mv.addEventListener('pointerdown',e=>{e.preventDefault();au();id=e.pointerId;try{mv.setPointerCapture(id)}catch(_){};dir(e)});
+  mv.addEventListener('pointermove',e=>{if(e.pointerId===id)dir(e)});
+  for(const t of ['pointerup','pointercancel','lostpointercapture'])mv.addEventListener(t,off);
+  mv.addEventListener('contextmenu',e=>e.preventDefault());mv.style.touchAction='none'}
+for(const b of document.querySelectorAll('#pad button[data-k="j"],#pad button[data-k="d"]')){const k=b.dataset.k;
   const on=e=>{e.preventDefault();au();if(!K[k]&&(k==='j'||k==='d'))Q[k]=1;K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}};
   const off=()=>{K[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);
