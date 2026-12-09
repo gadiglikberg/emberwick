@@ -1627,7 +1627,7 @@ addEventListener('blur',()=>{K.l=K.r=K.j=K.d=0;pause()});
 // Android app hooks: the back button steps out one screen at a time; false means leave the app
 window.emberBack=()=>{if(keyOpen){keyPanel(false);return true}if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
   if(state==='play'){pause();return true}if(state==='pause'){resume();return true}if(state==='clear'){menu();return true}return false};
-window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};window.__T={go:n=>{MW=LEVELS[n].wd||0;start(n)}};//TESTHOOK
+window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 // Move pad: one area for both arrows, so a thumb can slide from left to right without lifting
 {const mv=$('padMove');let id=null;
