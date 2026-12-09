@@ -21,4 +21,7 @@ for i, url in enumerate(dict.fromkeys(re.findall(r'url\((https://fonts\.gstatic\
 html = html.replace(m.group(0), '<link rel="stylesheet" href="fonts/fonts.css">')
 html = re.sub(r'<link rel="preconnect"[^>]*>\n?', '', html)
 (assets / 'index.html').write_text(html, encoding='utf-8')
+# The 3D engine (three.js) for the Android app's 3D view
+(assets / 'vendor').mkdir(exist_ok=True)
+(assets / 'vendor/three.min.js').write_bytes((root / 'vendor/three.min.js').read_bytes())
 print('Bundled', len(list((assets / 'fonts').glob('*.woff2'))), 'font files')
