@@ -36,9 +36,17 @@ def icon(bg, name):
     for ex in (50.5, 57.5):
         (a, b), (c, e) = P(ex - 1.9, 62 - 2.8), P(ex + 1.9, 62 + 2.8)
         d.ellipse([a, b, c, e], fill='#3A1220')
-    for size in (180, 192, 512):
+    for size in (180, 192, 512, 1024):
         im.resize((size, size), Image.LANCZOS).save(out / f'{name}-{size}.png', optimize=True)
 
 icon('#24153A', 'icon')
 icon('#6B1420', 'admin')
+# The iPhone app's icons (Xcode asset catalog) are the 1024 px ones
+ios = out.parent / 'ios/Emberwick/Assets.xcassets'
+for name, folder in (('icon', 'AppIcon'), ('admin', 'AdminIcon')):
+    d = ios / f'{folder}.appiconset'
+    d.mkdir(parents=True, exist_ok=True)
+    (out / f'{name}-1024.png').replace(d / 'icon-1024.png')
+    (d / 'Contents.json').write_text('{"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],"info":{"author":"xcode","version":1}}\n')
+(ios / 'Contents.json').write_text('{"info":{"author":"xcode","version":1}}\n')
 print('Icons written to', out)

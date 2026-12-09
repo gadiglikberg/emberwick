@@ -71,7 +71,7 @@ adb shell dumpsys activity activities | grep -q "ResumedActivity.*$PKG" || { ech
 
 adb logcat -d > shots/logcat.txt
 grep -E "Uncaught|chromium.*Console" shots/logcat.txt > shots/js-messages.txt || true
-grep -A12 "FATAL EXCEPTION" shots/logcat.txt > shots/crashes.txt || true
+grep -A12 "FATAL EXCEPTION" shots/logcat.txt | grep -B1 -A11 "Process: $PKG" > shots/crashes.txt || true  # only our app's crashes, not the emulator's tools
 adb shell pidof $PKG >/dev/null || { echo "The app is not running any more"; exit 1; }
 [ -s shots/crashes.txt ] && { echo "Crash found:"; head -40 shots/crashes.txt; exit 1; }
 [ -s shots/js-messages.txt ] && { echo "Game messages:"; head -40 shots/js-messages.txt; }
@@ -94,7 +94,7 @@ if [ -n "${2:-}" ]; then
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml ui.xml >/dev/null 2>&1
   grep -q "That key is not right" ui.xml || { echo "A wrong key was not refused"; exit 1; }
   adb shell pm list packages | grep -Eq "^package:$PKG[[:space:]]*$" || { echo "The normal game was replaced"; exit 1; }
-  adb logcat -d | grep -A12 "FATAL EXCEPTION" > shots/crashes.txt || true
+  adb logcat -d | grep -A12 "FATAL EXCEPTION" | grep -B1 -A11 "Process: $PKG" > shots/crashes.txt || true
   [ -s shots/crashes.txt ] && { echo "Crash found:"; head -40 shots/crashes.txt; exit 1; }
 fi
 echo "Phone test finished"

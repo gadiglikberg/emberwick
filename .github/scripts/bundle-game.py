@@ -1,8 +1,8 @@
-"""Copies the game into the Android app and bundles its fonts so the app works offline."""
+"""Copies the game into the Android app (or the folder given, e.g. ios/web) and bundles its fonts so the app works offline."""
 import pathlib, re, sys, urllib.request
 
 root = pathlib.Path(__file__).resolve().parents[2]
-assets = root / 'android/app/src/main/assets'
+assets = pathlib.Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else root / 'android/app/src/main/assets'
 (assets / 'fonts').mkdir(parents=True, exist_ok=True)
 html = (root / 'index.html').read_text(encoding='utf-8')
 

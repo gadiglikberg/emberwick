@@ -1,0 +1,57 @@
+# XcodeGen project: two iPhone apps from the same code, the game and the admin copy.
+# The build makes Emberwick.xcodeproj from this file (brew install xcodegen; xcodegen generate).
+name: Emberwick
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+targetTemplates:
+  Game:
+    type: application
+    platform: iOS
+    sources:
+      - path: Emberwick
+      - path: web
+        type: folder
+        buildPhase: resources
+    info:
+      path: build/Info-${target_name}.plist
+      properties:
+        CFBundleDisplayName: $(APP_TITLE)
+        GameQuery: $(GAME_QUERY)
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: true
+        UIStatusBarHidden: true
+        UIViewControllerBasedStatusBarAppearance: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+targets:
+  Emberwick:
+    templates: [Game]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yonatanglikberg.emberwick
+        PRODUCT_NAME: Emberwick
+        APP_TITLE: Emberwick
+        GAME_QUERY: "?app=1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+  EmberwickAdmin:
+    templates: [Game]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yonatanglikberg.emberwick.admin
+        PRODUCT_NAME: EmberwickAdmin
+        APP_TITLE: Emberwick Admin
+        GAME_QUERY: "?app=1&admin=1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AdminIcon

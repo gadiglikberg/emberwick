@@ -1,0 +1,4 @@
+# Made during the build
+web/
+*.xcodeproj/
+build/
