@@ -28,3 +28,13 @@ On a phone, the game fills the screen while you play, with buttons over the corn
 ## How it's built
 
 Everything lives in `index.html`: an HTML5 canvas game with a fixed 60 fps physics step, levels built from small builder commands in the `LEVELS` array, and music generated with the Web Audio API. Progress is saved in `localStorage`.
+
+## iPhone
+
+iPhones can't install APK files, so Emberwick installs as a home screen app instead:
+
+1. Open https://gadiglikberg.github.io/emberwick/?app=1 in **Safari**.
+2. Tap **Share**, then **Add to Home Screen**.
+
+It opens full screen with its own icon and keeps working without internet after the first launch.
+For the admin copy, use https://gadiglikberg.github.io/emberwick/?app=1&admin=1 instead.

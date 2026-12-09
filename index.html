@@ -2,6 +2,15 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Emberwick</title>
+<!-- Home screen app (iPhone: Share > Add to Home Screen). ?admin=1 links install the admin copy instead -->
+<link rel="manifest" id="mf" href="manifest.webmanifest">
+<link rel="apple-touch-icon" id="ati" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" id="awt" content="Emberwick">
+<meta name="theme-color" content="#170d22">
+<script>if(/[?&]admin=1(&|$)/.test(location.search)){document.getElementById('mf').href='admin.webmanifest';document.getElementById('ati').href='icons/admin-180.png';document.getElementById('awt').content='Emberwick Admin'}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap">
 <style>
@@ -142,6 +151,9 @@ body.fs .pad button.on{background:#ffd27a66;border-color:var(--gold)}
 html.app body{overflow:hidden;background:#05020a}
 html.app .wrap{padding:0}
 html.app header,html.app .help,html.app footer,html.app #rot{display:none!important}
+/* iPhone home screen app can't lock the screen sideways, so ask for it */
+@media (orientation:portrait){html.app #rot{display:grid!important;position:fixed;inset:0;z-index:60;place-items:center;padding:24px;text-align:center;background:#05020af5;color:var(--gold);font:400 26px/1.2 'Lilita One',Nunito,sans-serif}}
+#iosTip{display:block;margin-top:6px;color:var(--mute)}#iosTip b{color:var(--ink)}
 html.app .stage{position:fixed;inset:0;border-radius:0;box-shadow:none;background:#05020a}
 html.app .stage::before{display:none}
 html.app canvas{object-fit:contain}
@@ -248,7 +260,7 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
     <div><strong>Restart</strong><kbd>R</kbd></div>
     <div><strong>Sound effects</strong><kbd>M</kbd> &nbsp; <strong style="min-width:0">Music</strong><kbd>N</kbd></div>
   </section>
-  <footer>Made by <b>yonatanglikberg</b></footer>
+  <footer>Made by <b>yonatanglikberg</b><span id="iosTip" hidden>On iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b> to play it like an app.</span></footer>
 </main>
 
 <script>
@@ -1497,6 +1509,11 @@ $('admIn').addEventListener('keydown',e=>{
 
 menu();
 if(ADMAPP&&!ADMIN)keyPanel(true);
+// Home screen app: offline copy (skipped inside the Android app, which already has everything bundled)
+if('serviceWorker' in navigator&&location.protocol!=='file:'&&!/androidplatform\.net$/.test(location.hostname))
+  try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+{const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(ios&&!navigator.standalone&&!APP)$('iosTip').hidden=false}
 let last=performance.now(),acc=0;
 function loop(t){acc+=Math.min(100,t-last);last=t;while(acc>=1000/60){step();acc-=1000/60}draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
