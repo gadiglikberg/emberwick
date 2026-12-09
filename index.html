@@ -1440,14 +1440,26 @@ function init3D(){
       uniforms:{uTime:{value:0},uLean:{value:0},uAlpha:{value:1},uSeed:{value:seed},uOuter:{value:new TH.Color(cols[0])},uMid:{value:new TH.Color(cols[1])},uCore:{value:new TH.Color(cols[2])}}});
     const f=new TH.Mesh(fireCard,m);f.scale.set(w,h,1);f.renderOrder=2;return f};
   // the player's flame: fire, two eyes, a glow and the warm light it throws on the ground
-  const fire=makeFire(1.45,1.75,0,['#ff3a10','#ffb030','#fff4c8']);
-  const eyeM=new TH.MeshBasicMaterial({color:0x3a1220,transparent:true,depthWrite:false}),eyeG=new TH.CircleGeometry(1,14);
-  const eyes=[-1,1].map(()=>{const e=new TH.Mesh(eyeG,eyeM);e.renderOrder=3;return e});
-  const face=new TH.Group();face.add(fire,...eyes);
+  // the player's flame: a round, soft glowing drop with fire licking around it and a cute face
+  const fire=makeFire(1.5,1.9,0,['#ff5a1a','#ffb43a','#fff2c4']);fire.position.z=-.08;
+  const bodyPts=[];for(let i=0;i<=26;i++){const y=i/26*1.22;let r;
+    if(y<.44)r=.46*Math.sqrt(Math.max(0,1-((.44-y)/.44)**2));else r=.46*Math.pow(Math.max(0,1-(y-.44)/.78),1.35)*(1+.06*Math.sin((y-.44)*7));bodyPts.push(new TH.Vector2(Math.max(r,.001),y))}
+  const bodyG=new TH.LatheGeometry(bodyPts,32);bodyG.setAttribute('color',new TH.BufferAttribute(new Float32Array(bodyG.attributes.position.count*3),3));
+  const bodyM=new TH.MeshBasicMaterial({vertexColors:true,transparent:true,toneMapped:false});
+  const body=new TH.Mesh(bodyG,bodyM);body.renderOrder=2;
+  const F=(geo,col,op=1)=>{const m=new TH.Mesh(geo,new TH.MeshBasicMaterial({color:col,transparent:true,opacity:op,depthWrite:false,toneMapped:false}));m.renderOrder=3;return m};
+  const eyeM=new TH.MeshBasicMaterial({color:0x3a1220,transparent:true,depthWrite:false,toneMapped:false});
+  const eyes=[-1,1].map(()=>{const e=new TH.Group(),pu=new TH.Mesh(new TH.CircleGeometry(1,20),eyeM);pu.renderOrder=3;
+    const h1=F(new TH.CircleGeometry(.38,12),0xffffff);h1.position.set(.3,.38,.01);const h2=F(new TH.CircleGeometry(.17,10),0xffffff,.85);h2.position.set(-.28,-.36,.01);e.add(pu,h1,h2);return e});
+  const cheeks=[-1,1].map(s=>{const c=F(new TH.CircleGeometry(.055,16),0xff6f8e,.55);c.position.set(s*.2,.3,.47);return c});
+  const smile=F(new TH.TorusGeometry(.045,.012,6,16,Math.PI),0x3a1220);smile.rotation.z=Math.PI;smile.position.set(0,.34,.47);
+  const face=new TH.Group();face.add(...eyes,...cheeks,smile);
+  const rig=new TH.Group(),fireRig=new TH.Group();fireRig.add(fire);rig.add(body);
+  const look=new TH.Group();look.add(fireRig,face);rig.add(look);
   const fGlow=glowS(0xff8c5a,3.6);
   const shieldM=new TH.MeshBasicMaterial({color:0xffec96,transparent:true,opacity:.6,toneMapped:false});
   const shield=new TH.Mesh(new TH.TorusGeometry(.7,.035,8,40),shieldM);
-  const pGroup=new TH.Group();pGroup.add(face,fGlow,shield);scene.add(pGroup);
+  const pGroup=new TH.Group();pGroup.add(rig,fGlow,shield);scene.add(pGroup);
   const pool=new TH.Mesh(new TH.CircleGeometry(1.6,28),new TH.MeshBasicMaterial({map:glowTex,color:0xff9a5c,transparent:true,opacity:.5,blending:TH.AdditiveBlending,depthWrite:false,toneMapped:false}));
   pool.rotation.x=-Math.PI/2;scene.add(pool);
   // particles: small cubes, one set glowing (added light) and one solid
@@ -1455,11 +1467,16 @@ function init3D(){
   const mkParts=add=>{const m=new TH.InstancedMesh(pBox,new TH.MeshBasicMaterial({transparent:true,blending:add?TH.AdditiveBlending:TH.NormalBlending,depthWrite:!add,toneMapped:!add}),PMAX);
     m.instanceMatrix.setUsage(TH.DynamicDrawUsage);m.setColorAt(0,tmpC.set(0xffffff));m.count=0;m.frustumCulled=false;scene.add(m);return m};
   const partsA=mkParts(true),partsN=mkParts(false);
+  // things that move by real physics: sparks that float up and cool, stone chunks and pebbles that fall, bounce and roll
+  const sparkM=new TH.InstancedMesh(new TH.IcosahedronGeometry(1,0),new TH.MeshBasicMaterial({transparent:true,blending:TH.AdditiveBlending,depthWrite:false,toneMapped:false}),300);
+  sparkM.instanceMatrix.setUsage(TH.DynamicDrawUsage);sparkM.setColorAt(0,tmpC.set(0xffffff));sparkM.count=0;sparkM.frustumCulled=false;scene.add(sparkM);
+  const chunkM=new TH.InstancedMesh(new TH.DodecahedronGeometry(1,0),new TH.MeshStandardMaterial({roughness:.9,flatShading:true}),300);
+  chunkM.instanceMatrix.setUsage(TH.DynamicDrawUsage);chunkM.setColorAt(0,tmpC.set(0xffffff));chunkM.count=0;chunkM.frustumCulled=false;chunkM.castShadow=true;scene.add(chunkM);
   // blocks with rounded, bevelled edges
   const bev=(w,h,d,rr)=>{const s=new TH.Shape(),x=w/2,y=h/2,q=Math.min(rr,x,y);s.moveTo(-x+q,-y);s.lineTo(x-q,-y);s.quadraticCurveTo(x,-y,x,-y+q);s.lineTo(x,y-q);s.quadraticCurveTo(x,y,x-q,y);
     s.lineTo(-x+q,y);s.quadraticCurveTo(-x,y,-x,y-q);s.lineTo(-x,-y+q);s.quadraticCurveTo(-x,-y,-x+q,-y);
     const g=new TH.ExtrudeGeometry(s,{depth:d-2*q*.6,bevelEnabled:true,bevelThickness:q*.6,bevelSize:q*.6,bevelSegments:2,curveSegments:3});g.translate(0,0,-(d-2*q*.6)/2);g.computeVertexNormals();return g};
-  return {TH,r,scene,camera,hemi,sun,pl,glowS,makeFire,fire,eyes,eyeM,face,fGlow,shield,shieldM,pGroup,pool,partsA,partsN,dummy,tmpC,
+  return {TH,r,scene,camera,hemi,sun,pl,glowS,makeFire,fire,eyes,eyeM,face,fGlow,body,bodyG,bodyM,rig,look,fireRig,cheeks,smile,sparkM,chunkM,sparks:[],chunks:[],ph:{sq:1,sqv:0,ln:0,lnv:0,gr:true,vy:0,px:0},shield,shieldM,pGroup,pool,partsA,partsN,dummy,tmpC,
     tex:{stoneT,grassT,woodT,iceT},geo:{block:bev(1,1,2.2,.09),cap:bev(1.04,.26,2.26,.06),plank:bev(1,.28,1.9,.06),crum:bev(1,.7,2,.08)},lv:null,lvL:null,skinKey:''};
 }
 const c3=s=>{const m=/^rgba?\(([^)]+)\)/.exec(s);if(m){const [r,g,b]=m[1].split(',').map(Number);return new THREE.Color(r/255,g/255,b/255)}return new THREE.Color(s)};
@@ -1505,7 +1522,7 @@ function buildLevel3D(){
   for(const s of L.spr){const o=new TH.Group(),st=shade(new TH.Mesh(new TH.CylinderGeometry(.12,.15,.4,12),std('#eadfcd')));st.position.y=.2;
     const cp=shade(new TH.Mesh(new TH.SphereGeometry(.5,22,12,0,Math.PI*2,0,Math.PI/2),std('#ff5c8a',{roughness:.45,emissive:c3('#ff5c8a'),emissiveIntensity:.25})));cp.position.y=.36;
     const dots=std('#ffe1ec',{roughness:.6});for(const [a,b,c] of [[-.2,.2,.2],[.15,.3,.1],[.28,.15,-.2],[-.1,.35,-.15]]){const d=new TH.Mesh(new TH.SphereGeometry(.07,8,6),dots);d.position.set(a,b,c+.2);cp.add(d)}
-    const gw=g.glowS(0xff5a96,1.3);gw.position.y=.4;o.add(st,cp,gw);o.position.set(X3(s.x+12),Y3(s.y+14),0);grp.add(o);dyn.spr.push({s,cp})}
+    const gw=g.glowS(0xff5a96,1.3);gw.position.y=.4;o.add(st,cp,gw);o.position.set(X3(s.x+12),Y3(s.y+14),0);grp.add(o);dyn.spr.push({s,cp,v:0,u:0})}
   // checkpoint lanterns (a small fire burns inside once reached)
   for(const c of L.ck){const o=new TH.Group(),pm=std(C.post,{map:g.tex.woodT}),post=shade(new TH.Mesh(new TH.CylinderGeometry(.06,.07,1.1,8),pm));post.position.y=.55;
     const arm=shade(new TH.Mesh(box,pm));arm.scale.set(.5,.08,.08);arm.position.y=1.5;
@@ -1538,7 +1555,7 @@ function buildLevel3D(){
       const wl=new TH.Group(),wr=new TH.Group(),w1=shade(new TH.Mesh(wgeo,wm)),w2=shade(new TH.Mesh(wgeo,wm));w1.rotation.x=Math.PI/2;w2.rotation.x=Math.PI/2;w2.scale.x=-1;wl.add(w2);wr.add(w1);
       const e1=new TH.Mesh(new TH.SphereGeometry(.045,6,6),ey);e1.position.set(-.08,.05,.19);const e2=e1.clone();e2.position.x=.08;
       o.add(body,wl,wr,e1,e2);grp.add(o);dyn.ens.push({e,o,wl,wr})}}
-  g.scene.add(grp);g.lv={grp,dyn};g.lvL=L;
+  g.scene.add(grp);g.lv={grp,dyn};g.lvL=L;g.sparks.length=0;g.chunks.length=0;
   // light for this world: sunlight on bright worlds, cool moonlight on dark ones
   const sk=WD[L.wd].sky,top=sk&&sk.g?c3(sk.g[sk.g.length-1]):c3(L.wd===1?'#ffd6f0':'#7a3658');
   g.hemi.color.copy(top).lerp(new TH.Color(1,1,1),bright?.6:.35);g.hemi.groundColor.set(c3(C.edge));
@@ -1552,35 +1569,52 @@ function draw3D(){
   const CV=window.emberCam3||[-2.6,6,20.5,-.9],fx=CV[4]&&P?X3(P.x+10):cx,fy=CV[4]&&P?Y3(P.y):cy;g.camera.position.set(fx+CV[0],fy+CV[1],CV[2]);g.camera.lookAt(fx,fy+CV[3],0);
   g.sun.position.set(cx-9,cy+18,16);g.sun.target.position.set(cx,cy,0);
   // crumbling stone, timed blocks, logs, mushrooms, lanterns
-  for(const c of d.cr){const on=L.tl[c.k]===4;c.o.visible=on;if(on){const cr=L.cr.get(c.k);c.o.position.x=cr&&!cr.gone?(Math.random()-.5)*.09:0}}
+  for(const c of d.cr){const on=L.tl[c.k]===4;if(c.o.visible&&!on)breakStone3D(c.k);c.o.visible=on;if(on){const cr=L.cr.get(c.k);c.o.position.x=cr&&!cr.gone?(Math.random()-.5)*.09:0}}
   for(const t of d.tim){const on=sv(t.v),warn=on&&L.clk%150>110;t.o.material=on?t.on:t.off;t.on.opacity=warn&&(frame>>2)%2?.35:1;t.o.scale.setScalar(on?.94:.84)}
   for(const m of d.mv)m.o.position.set(X3(m.m.x+m.m.w/2),Y3(m.m.y+7),0);
-  for(const s of d.spr){const c=s.s.c/14;s.cp.scale.set(1+c*.3,1-c*.45,1+c*.3)}
+  for(const s of d.spr){const c=s.s.c/14;s.v+=(c-s.u)*.3-s.v*.12;s.u+=s.v;const u=Math.max(-.35,Math.min(1,s.u));s.cp.scale.set(1+u*.3,1-u*.45,1+u*.3)}
   for(const c of d.ck){c.lamp.material=c.c.on?c.lmOn:c.lmOff;c.gl.visible=c.fi.visible=!!c.c.on}
   {const G=d.goal,lit=L.won||state==='clear',pulse=.5+.5*Math.sin(frame*.06);G.lamp.material=lit?G.lmOn:G.lmOff;G.fire.visible=lit;
     const s=lit?5.5:2.2+pulse*.7;G.gw.scale.set(s,s,1);G.gw.material.opacity=lit?.9:.45}
   for(const f of d.fires){f.material.uniforms.uTime.value=tm;f.quaternion.copy(g.camera.quaternion)}
   for(const m of d.emb){m.o.visible=!m.e.got;if(!m.e.got){m.o.position.y=Y3(m.e.y+Math.sin(frame*.06+m.e.ph)*3);m.o.children[0].rotation.set(frame*.02,frame*.03,0);
     const fl=.9+.1*Math.sin(frame*.4+m.e.ph*5);m.o.children[1].material.opacity=fl}}
-  for(const n of d.ens){const e=n.e,vis=e.dead<=24;n.o.visible=vis;if(!vis)continue;const a=e.dead?1-e.dead/24:1;
-    if(e.k==='bt'){n.o.position.set(X3(e.x+12),Y3(e.y+e.h-4),0);n.o.rotation.y=e.vx>0?0:Math.PI;n.shell.scale.y=e.dead?.35:.95;n.o.scale.setScalar(a);
+  for(const n of d.ens){const e=n.e,vis=e.dead<70;n.o.visible=vis;if(!vis)continue;
+    // squashed: flips over, pops up and falls with gravity, spinning
+    if(e.dead){if(!n.fy){n.fy={y:0,vy:.2,vx:(Math.random()-.5)*.06,x:0,r:0,vr:.22+Math.random()*.1}}const f=n.fy;f.vy-=.017;f.y+=f.vy;f.x+=f.vx;f.r+=f.vr;
+      n.o.position.set(X3(e.x+12)+f.x,Y3(e.y+e.h-4)+f.y,0);n.o.rotation.set(0,n.o.rotation.y,f.r);n.o.scale.setScalar(e.dead>50?1-(e.dead-50)/20:1);continue}
+    n.fy=null;n.o.rotation.z=0;n.o.scale.setScalar(1);const a=1;
+    if(e.k==='bt'){n.o.position.set(X3(e.x+12),Y3(e.y+e.h-4),0);n.o.rotation.y=e.vx>0?0:Math.PI;n.shell.scale.y=.95;n.o.scale.setScalar(a);
       n.legs.forEach((l,i)=>l.rotation.z=Math.sin(frame*.3+i*2)*.5)}
     else{const fl=Math.sin(frame*.4+e.t);n.o.position.set(X3(e.x+12),Y3(e.y+8),0);n.wl.rotation.z=-.3-fl*.7;n.wr.rotation.z=.3+fl*.7;n.o.scale.setScalar(a)}}
   // the flame
   const p=P;g.pGroup.visible=!!(p&&!p.dead);
   if(g.pGroup.visible){const s=SK(),bx=p.x+p.w/2,by=p.y+p.h,lean=Math.max(-6,Math.min(6,-p.vx*1.4));
-    g.pGroup.position.set(X3(bx),Y3(by)-.08,0);g.face.quaternion.copy(g.camera.quaternion);g.face.scale.set(p.sx,p.sy,1);
-    g.face.visible=!(p.inv&&(frame>>2)%2);
+    g.pGroup.position.set(X3(bx),Y3(by)-.08,0);
+    // body physics: a springy squash when landing, a stretch when jumping, and a lean that trails behind the motion
+    const ph=g.ph;if(p.gr&&!ph.gr&&ph.vy>2.5){ph.sqv-=Math.min(.16,ph.vy*.016);if(ph.vy>7)for(let i=0;i<6;i++)chunk3D(X3(bx)+(Math.random()-.5)*.5,Y3(by)+.05,(Math.random()-.5)*.6,(Math.random()-.5)*.08,.04+Math.random()*.05,(Math.random()-.5)*.06,.04+Math.random()*.03,C.stone,50)}
+    if(!p.gr&&ph.gr&&p.vy<-4)ph.sqv+=.09;
+    ph.sqv+=(1-ph.sq)*.22-ph.sqv*.16;ph.sq+=ph.sqv;const acc=p.vx-ph.px;
+    ph.lnv+=((-p.vx*.055-acc*.25)-ph.ln)*.16-ph.lnv*.24;ph.ln+=ph.lnv;ph.gr=p.gr;ph.vy=p.vy;ph.px=p.vx;
+    const sq=Math.max(.6,Math.min(1.4,ph.sq)),wob=1+.025*Math.sin(frame*.21);
+    g.rig.scale.set(p.sx/sq*wob*.92,p.sy*sq/wob*.92,p.sx/sq*wob*.92);g.rig.rotation.z=ph.ln;
+    g.look.quaternion.copy(g.camera.quaternion);g.pGroup.updateMatrixWorld();
+    g.rig.visible=!(p.inv&&(frame>>2)%2);
+    g.fireRig.scale.set(1,1+Math.max(-.25,Math.min(.35,p.vy*.035)),1);
     const u=g.fire.material.uniforms,hue=s.spark==='hue';u.uTime.value=tm;u.uLean.value=lean*-.045;
     u.uOuter.value.copy(hue?new TH.Color(hueAt(200)):c3(s.b));u.uMid.value.copy(hue?new TH.Color(hueAt(90)):c3(s.a));u.uCore.value.copy(c3(s.in));
-    u.uAlpha.value=s.alpha?s.alpha+.12*Math.sin(frame*.08):1;
+    u.uAlpha.value=(s.alpha?s.alpha+.12*Math.sin(frame*.08):1)*.85;g.bodyM.opacity=s.alpha?s.alpha+.12*Math.sin(frame*.08):.96;
     // dark flames (like Shadow Flame) are drawn normally, bright ones glow (added light)
     const dark=c3(s.b).getHSL({h:0,s:0,l:0}).l<.2,key=s.id+(dark?'d':'')+WD[L.wd].bright;
-    if(g.skinKey!==key){g.skinKey=key;g.fire.material.blending=dark||WD[L.wd].bright?TH.NormalBlending:TH.AdditiveBlending;g.fire.material.needsUpdate=true}
-    g.eyeM.color.set(c3(s.eye));const eb=(frame%220)<6,ex=p.face*.07;
-    g.eyes.forEach((e,i)=>{e.position.set(ex+(i?.1:-.1),.42,.02);e.scale.set(.045,eb?.012:.07,1)});
+    if(g.skinKey!==key||hue){g.skinKey=key;g.fire.material.blending=dark||WD[L.wd].bright?TH.NormalBlending:TH.AdditiveBlending;g.fire.material.needsUpdate=true;
+      // body colours: hot bright middle low down, skin colour around it, deeper tip
+      const ci=c3(s.in),ca=hue?new TH.Color(hueAt(90)):c3(s.a),cb=hue?new TH.Color(hueAt(200)):c3(s.b),pos=g.bodyG.attributes.position,col=g.bodyG.attributes.color,tc=new TH.Color();
+      for(let i=0;i<pos.count;i++){const y=pos.getY(i)/1.22,r=Math.hypot(pos.getX(i),pos.getZ(i));tc.copy(ci).lerp(ca,Math.min(1,y*1.25+r*.9));if(y>.55)tc.lerp(cb,(y-.55)/.45);col.setXYZ(i,tc.r,tc.g,tc.b)}col.needsUpdate=true}
+    g.eyeM.color.set(c3(s.eye));const eb=(frame%220)<7||(frame%220>14&&frame%220<20&&frame%660<220),ex=p.face*.05,ey=Math.max(-.04,Math.min(.04,p.vy*.006));
+    g.eyes.forEach((e,i)=>{e.position.set(ex+(i?.11:-.11),.46-ey,.62);e.scale.set(.062,eb?.012:.08,1);e.children[1].visible=e.children[2].visible=!eb});
+    g.cheeks.forEach((c,i)=>c.position.set(ex+(i?.21:-.21),.36,.6));g.smile.position.set(ex,.37-ey,.62);g.smile.scale.set(1,p.gr?1:1.4,1);
     const gcol=new TH.Color(`rgb(${s.gl})`),flick=.82+.1*Math.sin(frame*.47)+.08*Math.sin(frame*1.31+1.7);
-    g.fGlow.material.color.copy(gcol);g.fGlow.position.set(0,.55,0);g.fGlow.material.opacity=.4*flick;
+    g.fGlow.material.color.copy(gcol);g.fGlow.position.set(0,.5,0);g.fGlow.material.opacity=.4*flick;
     g.pl.color.copy(gcol);g.pl.position.set(X3(bx)+(Math.sin(frame*.7)*.05),Y3(by-18),1.1);g.pl.intensity=9*flick;
     g.shield.visible=s.id==='guardian'&&!!p.shield;g.shield.position.set(0,.55,0);g.shieldM.opacity=.55+.25*Math.sin(frame*.1);
     // warm light on the ground below
@@ -1588,15 +1622,30 @@ function draw3D(){
     if(ty<L.H){const dist=ty-by/T;g.pool.visible=dist<5;g.pool.position.set(X3(bx),-ty+.03,0);const s2=Math.max(.35,1-dist*.15);g.pool.scale.set(s2,s2,1);
       g.pool.material.color.copy(gcol);g.pool.material.opacity=(WD[L.wd].bright?.25:.5)*s2*flick}else g.pool.visible=false;
     // sparks rising from the flame
-    if(state==='play'&&!RM&&frame%5===0&&parts.length<400){const sc=s.spark&&s.spark!=='hue'?s.spark:hue?hueAt():s.a;
-      parts.push({x:bx+(Math.random()-.5)*12,y:by-30,vx:(Math.random()-.5)*.5,vy:-.8-Math.random()*.9,l:38,ml:38,c:sc,s:2.2,g:-.015,add:true})}}
+    if(state==='play'&&!RM&&frame%4===0&&g.sparks.length<280){const sc=s.spark&&s.spark!=='hue'?s.spark:hue?hueAt():s.a;
+      g.sparks.push({x:X3(bx)+(Math.random()-.5)*.3,y:Y3(by)+.9+Math.random()*.3,z:(Math.random()-.5)*.3,vx:-p.vx*.004+(Math.random()-.5)*.02,vy:.015+Math.random()*.02,vz:(Math.random()-.5)*.02,l:70+Math.random()*40,ml:110,c:c3(sc)})}}
   else{g.pl.intensity=0;g.pool.visible=false}
+  // physics: sparks rise on hot air then cool, slow down and drift; chunks fall with gravity, bounce, roll and settle
+  const hit=(x,y)=>{const tx=Math.floor(x),ty=Math.floor(-y);return solid(tx,ty)||(tile(tx,ty)===2&&-y-ty<.3)};
+  {let n=0;const m=g.sparkM;for(let i=g.sparks.length-1;i>=0;i--){const q=g.sparks[i];q.l--;if(q.l<=0){g.sparks.splice(i,1);continue}
+    const heat=q.l/q.ml;q.vy+=.0012*heat-.0006*(1-heat);q.vx+=(Math.random()-.5)*.004;q.vx*=.985;q.vy*=.985;q.vz*=.985;
+    q.x+=q.vx;q.y+=q.vy;q.z+=q.vz;if(hit(q.x,q.y)){q.y-=q.vy;q.vy*=-.3;q.vx*=.5}
+    if(n<300){const sz=.025+.03*heat;g.dummy.position.set(q.x,q.y,q.z);g.dummy.rotation.set(0,0,0);g.dummy.scale.set(sz,sz,sz);g.dummy.updateMatrix();m.setMatrixAt(n,g.dummy.matrix);
+      g.tmpC.copy(q.c).lerp(g.tmpC.clone().set(0xff3010),1-heat).multiplyScalar(.4+heat*.9);m.setColorAt(n,g.tmpC);n++}}
+    m.count=n;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
+  {let n=0;const m=g.chunkM;for(let i=g.chunks.length-1;i>=0;i--){const q=g.chunks[i];q.l--;if(q.l<=0||q.y<-L.H-3){g.chunks.splice(i,1);continue}
+    q.vy-=.017;q.vx*=.995;q.x+=q.vx;if(hit(q.x,q.y)){q.x-=q.vx;q.vx*=-.4}q.y+=q.vy;
+    if(hit(q.x,q.y-q.s)){q.y=Math.ceil(q.y-q.s)+q.s;if(Math.abs(q.vy)<.03)q.vy=0;else q.vy*=-.35;q.vx*=.8;q.vz*=.8;q.wr=-q.vx/q.s}q.z+=q.vz;q.r+=q.wr;
+    if(n<300){const sz=q.s*Math.min(1,q.l/20);g.dummy.position.set(q.x,q.y,q.z);g.dummy.rotation.set(q.r*.6,q.r*.3,q.r);g.dummy.scale.set(sz,sz,sz);g.dummy.updateMatrix();m.setMatrixAt(n,g.dummy.matrix);m.setColorAt(n,q.c);n++}}
+    m.count=n;m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
   // sparks and dust
   let na=0,nn=0;for(const q of parts){const m=q.add?g.partsA:g.partsN,i=q.add?na++:nn++;if(i>=500)continue;const a=q.l/q.ml,s=q.s*(q.add?a*.6+.4:1)/T;
     g.dummy.position.set(X3(q.x),Y3(q.y),.3);g.dummy.rotation.set(frame*.05,frame*.07,0);g.dummy.scale.set(s,s,s);g.dummy.updateMatrix();m.setMatrixAt(i,g.dummy.matrix);m.setColorAt(i,g.tmpC.set(c3(q.c)).multiplyScalar(q.add?a:1))}
   g.partsA.count=Math.min(na,500);g.partsN.count=Math.min(nn,500);for(const m of [g.partsA,g.partsN]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true}
   g.r.render(g.scene,g.camera);
 }
+function chunk3D(x,y,z,vx,vy,vz,s,col,l){const g=G3;if(g.chunks.length<280)g.chunks.push({x,y,z,vx,vy,vz,s,l,r:Math.random()*6,wr:(Math.random()-.5)*.3,c:c3(col).multiplyScalar(.8+Math.random()*.35)})}
+function breakStone3D(k){const x=k%L.W,y=(k/L.W)|0;for(let i=0;i<9;i++)chunk3D(x+.2+Math.random()*.6,-y-.2-Math.random()*.4,(Math.random()-.5)*1.4,(Math.random()-.5)*.05,Math.random()*.05,(Math.random()-.5)*.03,.1+Math.random()*.1,C.crum,140)}
 let G3fail=false;
 function drawWith3D(){
   ctx.setTransform(SC,0,0,SC,0,0);sky();
