@@ -1386,144 +1386,211 @@ const USE3D=!ADMAPP&&(/androidplatform\.net$/.test(location.hostname)||/[?&]3d=1
 let G3=null;
 if(USE3D){const sc=document.createElement('script');sc.src='vendor/three.min.js';document.head.append(sc)}
 const hcv=$('hudc'),hctx=hcv.getContext('2d');hcv.width=VW*SC;hcv.height=VH*SC;
+// Real-looking fire: a camera-facing card whose shape and colours come from moving noise
+const FIRE_V='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}';
+const FIRE_F=`uniform float uTime,uLean,uAlpha,uSeed;uniform vec3 uOuter,uMid,uCore;varying vec2 vUv;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1.,0.)),f.x),mix(h(i+vec2(0.,1.)),h(i+vec2(1.,1.)),f.x),f.y);}
+float fbm(vec2 p){float v=0.,a=.5;for(int i=0;i<4;i++){v+=a*n2(p);p*=2.03;a*=.5;}return v;}
+void main(){
+  float y=vUv.y,t=uTime;
+  float n=fbm(vec2(vUv.x*3.5+uSeed,y*2.6-t*2.9)),m=fbm(vec2(vUv.x*6.5-uSeed,y*4.8-t*4.3));
+  float x=vUv.x-.5-uLean*y*y+(n-.5)*.26*y;
+  float w=(.28*pow(clamp(1.-y,0.,1.),.8)+.015)*mix(.5,1.,smoothstep(0.,.2,y));
+  float d=abs(x)/w;
+  float body=(1.-smoothstep(.5,1.,d))*(1.-smoothstep(.5,1.02,y+(m-.5)*.42))*smoothstep(0.,.07,y);
+  float heat=clamp(body*(1.-.55*y)+(1.-smoothstep(0.,.5,d))*(1.-y)*.55*body,0.,1.);
+  vec3 col=mix(uOuter,uMid,smoothstep(.12,.5,heat));col=mix(col,uCore,smoothstep(.6,.95,heat));
+  gl_FragColor=vec4(col*(.75+.55*heat),smoothstep(.03,.32,heat)*uAlpha);
+}`;
 function init3D(){
   const TH=THREE,glc=$('cv3');
   let r;try{r=new TH.WebGLRenderer({canvas:glc,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){return null}
   r.setPixelRatio(Math.min(devicePixelRatio||1,TOUCH?1.5:2));r.setSize(VW,VH,false);r.setClearColor(0,0);
+  r.toneMapping=TH.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+  r.shadowMap.enabled=true;r.shadowMap.type=TH.PCFSoftShadowMap;
   const scene=new TH.Scene(),camera=new TH.PerspectiveCamera(38,VW/VH,.5,200);
-  const hemi=new TH.HemisphereLight(0xffffff,0x332244,1.3);scene.add(hemi);
-  const sun=new TH.DirectionalLight(0xffffff,1.6);sun.position.set(-.35,1,.75);scene.add(sun);
-  const pl=new TH.PointLight(0xff9a5c,6,9,1.2);scene.add(pl);
-  // soft round glow used for embers, lanterns and the flame
+  const hemi=new TH.HemisphereLight(0xffffff,0x332244,1);scene.add(hemi);
+  const sun=new TH.DirectionalLight(0xffffff,1.5);sun.castShadow=true;sun.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);
+  Object.assign(sun.shadow.camera,{left:-22,right:22,top:14,bottom:-14,near:1,far:70});sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;
+  scene.add(sun,sun.target);
+  const pl=new TH.PointLight(0xff9a5c,8,10,1.3);scene.add(pl);
+  // grey textures, tinted by each world's colours
+  const tex=(draw,rep=1)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');draw(x);const t=new TH.CanvasTexture(c);
+    t.colorSpace=TH.SRGBColorSpace;t.wrapS=t.wrapT=TH.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;return t};
+  const R=(a,b)=>a+Math.random()*(b-a);
+  const stoneT=tex(x=>{x.fillStyle='#c9c9c9';x.fillRect(0,0,128,128);
+    for(let i=0;i<900;i++){const v=R(150,235)|0;x.fillStyle=`rgba(${v},${v},${v},${R(.15,.5)})`;const s=R(2,9);x.fillRect(R(0,128),R(0,128),s,s)}
+    x.strokeStyle='rgba(60,60,60,.55)';x.lineWidth=1.5;for(let i=0;i<5;i++){x.beginPath();let px=R(0,128),py=R(0,128);x.moveTo(px,py);for(let k=0;k<4;k++){px+=R(-22,22);py+=R(-22,22);x.lineTo(px,py)}x.stroke()}
+    x.strokeStyle='rgba(255,255,255,.25)';x.lineWidth=3;x.strokeRect(1.5,1.5,125,125)});
+  const grassT=tex(x=>{x.fillStyle='#bdbdbd';x.fillRect(0,0,128,128);
+    for(let i=0;i<1400;i++){const v=R(140,255)|0;x.strokeStyle=`rgba(${v},${v},${v},.55)`;x.lineWidth=R(1,2);const px=R(0,128),py=R(0,128);x.beginPath();x.moveTo(px,py);x.lineTo(px+R(-3,3),py-R(3,9));x.stroke()}});
+  const woodT=tex(x=>{x.fillStyle='#c8c8c8';x.fillRect(0,0,128,128);
+    for(let i=0;i<40;i++){const v=R(120,230)|0;x.strokeStyle=`rgba(${v},${v},${v},.6)`;x.lineWidth=R(1,3);const py=R(0,128);x.beginPath();x.moveTo(0,py);x.bezierCurveTo(40,py+R(-4,4),90,py+R(-4,4),128,py);x.stroke()}
+    x.fillStyle='rgba(70,70,70,.6)';x.beginPath();x.ellipse(R(20,108),R(20,108),5,3,0,0,7);x.fill()});
+  const iceT=tex(x=>{x.fillStyle='#e8e8e8';x.fillRect(0,0,128,128);x.strokeStyle='rgba(255,255,255,.9)';
+    for(let i=0;i<14;i++){x.lineWidth=R(.5,2);x.beginPath();x.moveTo(R(0,128),R(0,128));x.lineTo(R(0,128),R(0,128));x.stroke()}});
+  // soft round glow used for embers, lanterns and the light the flame throws on the ground
   const gc=document.createElement('canvas');gc.width=gc.height=64;const gx=gc.getContext('2d'),gg=gx.createRadialGradient(32,32,0,32,32,32);
   gg.addColorStop(0,'rgba(255,255,255,1)');gg.addColorStop(.35,'rgba(255,255,255,.45)');gg.addColorStop(1,'rgba(255,255,255,0)');gx.fillStyle=gg;gx.fillRect(0,0,64,64);
   const glowTex=new TH.CanvasTexture(gc);
-  const glowS=(col,size)=>{const s=new TH.Sprite(new TH.SpriteMaterial({map:glowTex,color:col,transparent:true,blending:TH.AdditiveBlending,depthWrite:false}));s.scale.set(size,size,1);return s};
-  // the flame: a turned teardrop, with a lighter core and two eyes
-  const prof=[];for(let i=0;i<=8;i++){const a=-Math.PI/2+i*Math.PI/16;prof.push(new TH.Vector2(11*Math.cos(a),10+11*Math.sin(a)))}
-  for(let i=1;i<=10;i++){const t=i/10;prof.push(new TH.Vector2(Math.max(.01,11*Math.pow(1-t,1.25)*(1+.25*Math.sin(t*Math.PI))),10+26*t))}
-  const flameGeo=(k)=>{const g=new TH.LatheGeometry(prof.map(v=>new TH.Vector2(v.x*k/T,v.y*k/T)),24);const n=g.attributes.position.count;g.setAttribute('color',new TH.BufferAttribute(new Float32Array(n*3),3));return g};
-  const fOut=new TH.Mesh(flameGeo(1),new TH.MeshBasicMaterial({vertexColors:true,transparent:true}));
-  const fIn=new TH.Mesh(flameGeo(.62),new TH.MeshBasicMaterial({color:0xffffff,transparent:true}));fIn.position.set(0,-.03,.1);
-  const eyeM=new TH.MeshBasicMaterial({color:0x3a1220}),eyeG=new TH.SphereGeometry(1,10,8);
-  const eyes=[-1,1].map(()=>{const e=new TH.Mesh(eyeG,eyeM);e.scale.set(1.9/T,2.9/T,1/T);return e});
-  const flame=new TH.Group();flame.add(fOut,fIn,...eyes);const fGlow=glowS(0xff8c5a,4.2);
-  const shieldM=new TH.MeshBasicMaterial({color:0xffec96,transparent:true,opacity:.6});
-  const shield=new TH.Mesh(new TH.TorusGeometry(.7,.04,8,32),shieldM);
-  const pGroup=new TH.Group();pGroup.add(flame,fGlow,shield);scene.add(pGroup);
-  const blob=new TH.Mesh(new TH.CircleGeometry(.45,20),new TH.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));blob.rotation.x=-Math.PI/2;scene.add(blob);
+  const glowS=(col,size)=>{const s=new TH.Sprite(new TH.SpriteMaterial({map:glowTex,color:col,transparent:true,blending:TH.AdditiveBlending,depthWrite:false,toneMapped:false}));s.scale.set(size,size,1);return s};
+  const fireCard=new TH.PlaneGeometry(1,1);fireCard.translate(0,.5,0);
+  const makeFire=(w,h,seed,cols)=>{const m=new TH.ShaderMaterial({vertexShader:FIRE_V,fragmentShader:FIRE_F,transparent:true,depthWrite:false,blending:TH.AdditiveBlending,toneMapped:false,
+      uniforms:{uTime:{value:0},uLean:{value:0},uAlpha:{value:1},uSeed:{value:seed},uOuter:{value:new TH.Color(cols[0])},uMid:{value:new TH.Color(cols[1])},uCore:{value:new TH.Color(cols[2])}}});
+    const f=new TH.Mesh(fireCard,m);f.scale.set(w,h,1);f.renderOrder=2;return f};
+  // the player's flame: fire, two eyes, a glow and the warm light it throws on the ground
+  const fire=makeFire(1.45,1.75,0,['#ff3a10','#ffb030','#fff4c8']);
+  const eyeM=new TH.MeshBasicMaterial({color:0x3a1220,transparent:true,depthWrite:false}),eyeG=new TH.CircleGeometry(1,14);
+  const eyes=[-1,1].map(()=>{const e=new TH.Mesh(eyeG,eyeM);e.renderOrder=3;return e});
+  const face=new TH.Group();face.add(fire,...eyes);
+  const fGlow=glowS(0xff8c5a,3.6);
+  const shieldM=new TH.MeshBasicMaterial({color:0xffec96,transparent:true,opacity:.6,toneMapped:false});
+  const shield=new TH.Mesh(new TH.TorusGeometry(.7,.035,8,40),shieldM);
+  const pGroup=new TH.Group();pGroup.add(face,fGlow,shield);scene.add(pGroup);
+  const pool=new TH.Mesh(new TH.CircleGeometry(1.6,28),new TH.MeshBasicMaterial({map:glowTex,color:0xff9a5c,transparent:true,opacity:.5,blending:TH.AdditiveBlending,depthWrite:false,toneMapped:false}));
+  pool.rotation.x=-Math.PI/2;scene.add(pool);
   // particles: small cubes, one set glowing (added light) and one solid
   const PMAX=500,pBox=new TH.BoxGeometry(1,1,1),dummy=new TH.Object3D(),tmpC=new TH.Color();
-  const mkParts=add=>{const m=new TH.InstancedMesh(pBox,new TH.MeshBasicMaterial({transparent:true,blending:add?TH.AdditiveBlending:TH.NormalBlending,depthWrite:!add}),PMAX);
+  const mkParts=add=>{const m=new TH.InstancedMesh(pBox,new TH.MeshBasicMaterial({transparent:true,blending:add?TH.AdditiveBlending:TH.NormalBlending,depthWrite:!add,toneMapped:!add}),PMAX);
     m.instanceMatrix.setUsage(TH.DynamicDrawUsage);m.setColorAt(0,tmpC.set(0xffffff));m.count=0;m.frustumCulled=false;scene.add(m);return m};
   const partsA=mkParts(true),partsN=mkParts(false);
-  return {TH,r,scene,camera,hemi,sun,pl,glowS,fOut,fIn,eyes,eyeM,flame,fGlow,shield,shieldM,pGroup,blob,partsA,partsN,dummy,tmpC,lv:null,lvL:null};
+  // blocks with rounded, bevelled edges
+  const bev=(w,h,d,rr)=>{const s=new TH.Shape(),x=w/2,y=h/2,q=Math.min(rr,x,y);s.moveTo(-x+q,-y);s.lineTo(x-q,-y);s.quadraticCurveTo(x,-y,x,-y+q);s.lineTo(x,y-q);s.quadraticCurveTo(x,y,x-q,y);
+    s.lineTo(-x+q,y);s.quadraticCurveTo(-x,y,-x,y-q);s.lineTo(-x,-y+q);s.quadraticCurveTo(-x,-y,-x+q,-y);
+    const g=new TH.ExtrudeGeometry(s,{depth:d-2*q*.6,bevelEnabled:true,bevelThickness:q*.6,bevelSize:q*.6,bevelSegments:2,curveSegments:3});g.translate(0,0,-(d-2*q*.6)/2);g.computeVertexNormals();return g};
+  return {TH,r,scene,camera,hemi,sun,pl,glowS,makeFire,fire,eyes,eyeM,face,fGlow,shield,shieldM,pGroup,pool,partsA,partsN,dummy,tmpC,
+    tex:{stoneT,grassT,woodT,iceT},geo:{block:bev(1,1,2.2,.09),cap:bev(1.04,.26,2.26,.06),plank:bev(1,.28,1.9,.06),crum:bev(1,.7,2,.08)},lv:null,lvL:null,skinKey:''};
 }
 const c3=s=>{const m=/^rgba?\(([^)]+)\)/.exec(s);if(m){const [r,g,b]=m[1].split(',').map(Number);return new THREE.Color(r/255,g/255,b/255)}return new THREE.Color(s)};
 const X3=px=>px/T,Y3=py=>-py/T;
 // Builds the 3D pieces for a level (blocks, platforms, thorns, logs, lanterns, embers, enemies)
 function buildLevel3D(){
-  const g=G3,TH=g.TH,grp=new TH.Group(),bright=WD[L.wd].bright,dyn={cr:[],tim:[],mv:[],spr:[],ck:[],emb:[],ens:[],goal:null};
-  if(g.lv){g.scene.remove(g.lv.grp);g.lv.grp.traverse(o=>{if(o.geometry&&!o.geometry.shared)o.geometry.dispose();if(o.material&&!o.material.shared){const ms=[].concat(o.material);ms.forEach(m=>m.dispose())}})}
-  const lam=(col,o={})=>new TH.MeshLambertMaterial({color:c3(col),...o});
-  const DEP=2.2,box=new TH.BoxGeometry(1,1,DEP);
+  const g=G3,TH=g.TH,grp=new TH.Group(),bright=WD[L.wd].bright,dyn={cr:[],tim:[],mv:[],spr:[],ck:[],emb:[],ens:[],fires:[],goal:null};
+  if(g.lv){g.scene.remove(g.lv.grp);g.lv.grp.traverse(o=>{if(o.geometry&&!o.geometry.keep)o.geometry.dispose();if(o.material&&!o.material.keep)[].concat(o.material).forEach(m=>m.dispose())})}
+  for(const k in g.geo)g.geo[k].keep=1;
+  const std=(col,o={})=>new TH.MeshStandardMaterial({color:c3(col),roughness:.85,metalness:0,...o});
+  const shade=o=>{o.castShadow=o.receiveShadow=true;return o};
+  const box=new TH.BoxGeometry(1,1,1);
   const cnt={1:0,7:0,2:0,3:0,cap:0};
-  for(let i=0;i<L.tl.length;i++){const v=L.tl[i],x=i%L.W,y=(i/L.W)|0;if(v===1){cnt[1]++;if(y===0||L.tl[i-L.W]!==1)cnt.cap++}else if(v===7||v===2||v===3)cnt[v]++}
-  const inst=(geo,mat,n)=>{const m=new TH.InstancedMesh(geo,mat,Math.max(1,n));m.count=0;grp.add(m);return m};
-  const put=(m,x,y,z,sx=1,sy=1,sz=1,col)=>{g.dummy.position.set(x,y,z);g.dummy.rotation.set(0,0,0);g.dummy.scale.set(sx,sy,sz);g.dummy.updateMatrix();m.setMatrixAt(m.count,g.dummy.matrix);if(col)m.setColorAt(m.count,col);m.count++};
-  const stone=inst(box,lam('#ffffff'),cnt[1]),cap=inst(box,lam('#ffffff'),cnt.cap),ice=inst(box,lam('#bfe6ff',{emissive:c3('#3a6a90'),emissiveIntensity:.35}),cnt[7]);
-  const plank=inst(box,lam(C.wood),cnt[2]),spikeG=new TH.ConeGeometry(.17,.62,6),spikes=inst(spikeG,lam(C.thorn,{emissive:c3(C.thorn),emissiveIntensity:bright?0:.25}),cnt[3]*6),spikeB=inst(box,lam(C.thornB),cnt[3]);
+  for(let i=0;i<L.tl.length;i++){const v=L.tl[i],y=(i/L.W)|0;if(v===1){cnt[1]++;if(y===0||L.tl[i-L.W]!==1)cnt.cap++}else if(v===7||v===2||v===3)cnt[v]++}
+  const inst=(geo,mat,n)=>{const m=shade(new TH.InstancedMesh(geo,mat,Math.max(1,n)));m.count=0;grp.add(m);return m};
+  const put=(m,x,y,z,sx=1,sy=1,sz=1,col,ry=0)=>{g.dummy.position.set(x,y,z);g.dummy.rotation.set(0,ry,0);g.dummy.scale.set(sx,sy,sz);g.dummy.updateMatrix();m.setMatrixAt(m.count,g.dummy.matrix);if(col)m.setColorAt(m.count,col);m.count++};
+  const snow=L.wd===3,bands=WD[L.wd].bands;
+  const stone=inst(g.geo.block,std('#ffffff',{map:g.tex.stoneT,roughness:.92}),cnt[1]);
+  const cap=inst(g.geo.cap,std('#ffffff',{map:bands||snow?null:g.tex.grassT,roughness:snow?.55:.9}),cnt.cap);
+  const ice=inst(g.geo.block,std('#cfeeff',{map:g.tex.iceT,roughness:.12,metalness:.1,emissive:c3('#2a5a80'),emissiveIntensity:.25,transparent:true,opacity:.9}),cnt[7]);
+  const plank=inst(g.geo.plank,std(C.wood,{map:g.tex.woodT}),cnt[2]);
+  const spikes=inst(new TH.ConeGeometry(.15,.62,7),std(C.thorn,{roughness:.35,metalness:.2,emissive:c3(C.thorn),emissiveIntensity:bright?.05:.18}),cnt[3]*8),spikeB=inst(box,std(C.thornB),cnt[3]);
   const sA=c3(C.stone),sB=c3(C.stone2),mA=c3(C.moss),mB=c3(C.moss2),col=new TH.Color();
+  const blades=WD[L.wd].blades&&cnt.cap?inst(new TH.ConeGeometry(.035,.32,4),std(C.moss,{roughness:.8}),cnt.cap*14):null;
   for(let i=0;i<L.tl.length;i++){const v=L.tl[i];if(!v)continue;const x=i%L.W,y=(i/L.W)|0,cx=x+.5,cy=-y-.5,h=hash(x*13.7+y*7.1);
-    if(v===1){put(stone,cx,cy,0,1,1,1,col.copy(sA).lerp(sB,h*.8).multiplyScalar(.92+h*.16));
-      if(y===0||L.tl[i-L.W]!==1){const c=WD[L.wd].bands?c3(BANDS[((x%6)+6)%6]):col.copy(mA).lerp(mB,h*.35);put(cap,cx,-y-.11,0,1.04,.24,1.04,c)}}
+    if(v===1){put(stone,cx,cy,(h-.5)*.12,1,1,1+(h-.5)*.08,col.copy(sA).lerp(sB,h*.8).multiplyScalar(.95+h*.25),(h-.5)*.04);
+      if(y===0||L.tl[i-L.W]!==1){const c=bands?c3(BANDS[((x%6)+6)%6]):col.copy(mA).lerp(mB,snow?.2:h*.35);put(cap,cx,-y-.11,0,1,1,1,c);
+        if(blades)for(let k=0;k<14;k++){const a=hash(x*7.3+k*1.7),b=hash(x*3.1+k*5.9);put(blades,x+.05+a*.9,-y+.12+b*.06,(b-.5)*2,1,.6+a*.9,1,col.copy(mA).lerp(mB,a*.6),0)}}}
     else if(v===7)put(ice,cx,cy,0,1,1,1);
-    else if(v===2)put(plank,cx,-y-.14,0,1,.28,.9);
-    else if(v===3){put(spikeB,cx,-y-.92,0,1,.16,.9);for(let a=0;a<3;a++)for(let b=0;b<2;b++){const k=hash(x*3+a+b*7);put(spikes,x+.17+a*.33,-y-.55+(a===1?.08:0)+k*.05,(b-.5)*.9,1,1+(a===1?.25:0),1)}}
-    else if(v===4){const m=new TH.Mesh(box,lam(C.crum));m.scale.set(1,.7,.95);m.position.set(cx,-y-.35,0);const top=new TH.Mesh(box,lam(C.crum2));top.scale.set(1.02,.1,.97);top.position.set(cx,-y-.05,0);
-      const gr=new TH.Group();gr.add(m,top);grp.add(gr);dyn.cr.push({k:i,o:gr,x:cx})}
-    else if(v===5||v===6){const cl=v===5?'#ff6fae':'#38b6f0',on=lam(cl,{emissive:c3(cl),emissiveIntensity:.25,transparent:true}),off=new TH.MeshBasicMaterial({color:c3(cl),wireframe:true,transparent:true,opacity:.45});
-      const m=new TH.Mesh(box,on);m.scale.set(.94,.94,.9);m.position.set(cx,cy,0);grp.add(m);dyn.tim.push({v,o:m,on,off})}}
-  for(const m of [stone,cap,ice,plank,spikes,spikeB]){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
+    else if(v===2)put(plank,cx,-y-.14,0,1,1,1,col.set(c3(C.wood)).multiplyScalar(.9+h*.2));
+    else if(v===3){put(spikeB,cx,-y-.92,0,1,.16,2);for(let a=0;a<4;a++)for(let b=0;b<2;b++){const k=hash(x*3+a+b*7);put(spikes,x+.13+a*.25,-y-.55+k*.12,(b-.5)*1.1+(k-.5)*.2,1,1+k*.4,1)}}
+    else if(v===4){const m=shade(new TH.Mesh(g.geo.crum,std(C.crum,{map:g.tex.stoneT})));m.position.set(cx,-y-.35,0);
+      const gr=new TH.Group();gr.add(m);grp.add(gr);dyn.cr.push({k:i,o:gr})}
+    else if(v===5||v===6){const cl=v===5?'#ff6fae':'#38b6f0',on=std(cl,{roughness:.3,emissive:c3(cl),emissiveIntensity:.35,transparent:true}),off=new TH.MeshBasicMaterial({color:c3(cl),wireframe:true,transparent:true,opacity:.45});
+      const m=shade(new TH.Mesh(g.geo.block,on));m.scale.set(.94,.94,.9);m.position.set(cx,cy,0);grp.add(m);dyn.tim.push({v,o:m,on,off})}}
+  for(const m of [stone,cap,ice,plank,spikes,spikeB,blades].filter(Boolean)){m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.computeBoundingSphere()}
   // mossy logs that move
-  for(const m of L.mv){const o=new TH.Group(),lg=new TH.Mesh(new TH.CylinderGeometry(.24,.24,X3(m.w),14),lam(C.log));lg.rotation.z=Math.PI/2;
-    const mo=new TH.Mesh(box,lam(C.moss));mo.scale.set(X3(m.w)-.1,.08,.42);mo.position.y=.22;
-    const rg=lam(C.ring);for(const s of [-1,1]){const e=new TH.Mesh(new TH.CircleGeometry(.2,14),rg);e.position.set(s*X3(m.w)/2+s*.005,0,0);e.rotation.y=s*Math.PI/2;o.add(e)}
+  for(const m of L.mv){const o=new TH.Group(),lw=X3(m.w),lg=shade(new TH.Mesh(new TH.CylinderGeometry(.26,.26,lw,16),std(C.log,{map:g.tex.woodT})));lg.rotation.z=Math.PI/2;
+    const mo=shade(new TH.Mesh(box,std(C.moss,{map:g.tex.grassT})));mo.scale.set(lw-.12,.08,.4);mo.position.y=.24;
+    const rg=std(C.ring);for(const s of [-1,1]){const e=new TH.Mesh(new TH.CircleGeometry(.22,16),rg);e.position.set(s*(lw/2+.005),0,0);e.rotation.y=s*Math.PI/2;o.add(e)}
     o.add(lg,mo);grp.add(o);dyn.mv.push({m,o})}
   // bouncy mushrooms
-  for(const s of L.spr){const o=new TH.Group(),st=new TH.Mesh(new TH.CylinderGeometry(.12,.14,.4,10),lam('#eadfcd'));st.position.y=.2;
-    const cp=new TH.Mesh(new TH.SphereGeometry(.5,18,10,0,Math.PI*2,0,Math.PI/2),lam('#ff5c8a',{emissive:c3('#ff5c8a'),emissiveIntensity:.3}));cp.position.y=.36;
-    const dots=lam('#ffe1ec');for(const [a,b,c] of [[-.2,.2,.2],[.15,.3,.1],[.28,.15,-.2]]){const d=new TH.Mesh(new TH.SphereGeometry(.07,8,6),dots);d.position.set(a,b,c+.2);cp.add(d)}
-    o.add(st,cp,g.glowS(0xff5a96,1.4));o.children[2].position.y=.4;o.position.set(X3(s.x+12),Y3(s.y+14),0);grp.add(o);dyn.spr.push({s,cp})}
-  // checkpoint lanterns
-  for(const c of L.ck){const o=new TH.Group(),post=new TH.Mesh(new TH.CylinderGeometry(.06,.07,1.1,8),lam(C.post));post.position.y=.55;
-    const arm=new TH.Mesh(box,lam(C.post));arm.scale.set(.5,.08,.08);arm.position.y=1.5;
-    const lmOff=lam(C.unlit),lmOn=new TH.MeshBasicMaterial({color:c3('#ffd27a')}),lamp=new TH.Mesh(box,lmOff);lamp.scale.set(.36,.4,.36/DEP*1);lamp.scale.z=.36/DEP;lamp.position.y=1.25;
-    const gl=g.glowS(0xffbe6e,3);gl.position.y=1.25;o.add(post,arm,lamp,gl);o.position.set(X3(c.x),Y3(c.y),0);grp.add(o);dyn.ck.push({c,lamp,lmOff,lmOn,gl})}
+  for(const s of L.spr){const o=new TH.Group(),st=shade(new TH.Mesh(new TH.CylinderGeometry(.12,.15,.4,12),std('#eadfcd')));st.position.y=.2;
+    const cp=shade(new TH.Mesh(new TH.SphereGeometry(.5,22,12,0,Math.PI*2,0,Math.PI/2),std('#ff5c8a',{roughness:.45,emissive:c3('#ff5c8a'),emissiveIntensity:.25})));cp.position.y=.36;
+    const dots=std('#ffe1ec',{roughness:.6});for(const [a,b,c] of [[-.2,.2,.2],[.15,.3,.1],[.28,.15,-.2],[-.1,.35,-.15]]){const d=new TH.Mesh(new TH.SphereGeometry(.07,8,6),dots);d.position.set(a,b,c+.2);cp.add(d)}
+    const gw=g.glowS(0xff5a96,1.3);gw.position.y=.4;o.add(st,cp,gw);o.position.set(X3(s.x+12),Y3(s.y+14),0);grp.add(o);dyn.spr.push({s,cp})}
+  // checkpoint lanterns (a small fire burns inside once reached)
+  for(const c of L.ck){const o=new TH.Group(),pm=std(C.post,{map:g.tex.woodT}),post=shade(new TH.Mesh(new TH.CylinderGeometry(.06,.07,1.1,8),pm));post.position.y=.55;
+    const arm=shade(new TH.Mesh(box,pm));arm.scale.set(.5,.08,.08);arm.position.y=1.5;
+    const lmOff=std(C.unlit,{roughness:.4,transparent:true,opacity:.85}),lmOn=std('#ffd27a',{emissive:c3('#ffb050'),emissiveIntensity:1.2,transparent:true,opacity:.55});
+    const lamp=shade(new TH.Mesh(box,lmOff));lamp.scale.set(.36,.42,.36);lamp.position.y=1.25;
+    const fi=g.makeFire(.32,.4,c.x*.13,['#ff4a10','#ffb030','#fff2c0']);fi.position.y=1.06;
+    const gl=g.glowS(0xffbe6e,2.6);gl.position.y=1.25;o.add(post,arm,lamp,fi,gl);o.position.set(X3(c.x),Y3(c.y),0);grp.add(o);dyn.ck.push({c,lamp,lmOff,lmOn,gl,fi});dyn.fires.push(fi)}
   // the goal lantern
-  {const gl=L.goal,o=new TH.Group(),post=new TH.Mesh(new TH.CylinderGeometry(.09,.1,1.1,8),lam(C.post));post.position.y=.55;
-    const base=new TH.Mesh(box,lam(C.post));base.scale.set(.75,.12,.3);base.position.y=.06;
-    const lmOff=lam(C.unlit,{emissive:c3('#ff8a5c'),emissiveIntensity:.15}),lmOn=new TH.MeshBasicMaterial({color:c3('#ffe3a3')});
-    const lamp=new TH.Mesh(new TH.BoxGeometry(.82,.88,.82),lmOff);lamp.position.y=1.55;
-    const roof=new TH.Mesh(new TH.ConeGeometry(.8,.5,4),lam(C.roof));roof.rotation.y=Math.PI/4;roof.position.y=2.24;
-    const fire=new TH.Mesh(new TH.SphereGeometry(.18,12,10),new TH.MeshBasicMaterial({color:c3('#ff8a5c')}));fire.position.set(0,1.5,.3);
-    const gw=g.glowS(0xffaa78,4);gw.position.y=1.55;o.add(post,base,lamp,roof,fire,gw);o.position.set(X3(gl.x+24),Y3(gl.y+64),0);grp.add(o);dyn.goal={o,lamp,lmOff,lmOn,fire,gw}}
-  // embers to collect
-  const emG=new TH.SphereGeometry(bright?.19:.16,12,10),emM=new TH.MeshBasicMaterial({color:c3(bright?'#ff8a1c':'#ffd27a')});
+  {const gl=L.goal,o=new TH.Group(),pm=std(C.post,{map:g.tex.woodT}),post=shade(new TH.Mesh(new TH.CylinderGeometry(.09,.1,1.1,10),pm));post.position.y=.55;
+    const base=shade(new TH.Mesh(box,pm));base.scale.set(.75,.12,.6);base.position.y=.06;
+    const lmOff=std(C.unlit,{roughness:.35,transparent:true,opacity:.8,emissive:c3('#ff8a5c'),emissiveIntensity:.1}),lmOn=std('#ffe3a3',{emissive:c3('#ffb060'),emissiveIntensity:1.1,transparent:true,opacity:.45});
+    const lamp=shade(new TH.Mesh(new TH.BoxGeometry(.82,.88,.82),lmOff));lamp.position.y=1.55;
+    const frame3=std(C.roof);for(const [a,b] of [[-.41,-.41],[.41,-.41],[-.41,.41],[.41,.41]]){const bar=shade(new TH.Mesh(box,frame3));bar.scale.set(.07,.9,.07);bar.position.set(a,1.55,b);o.add(bar)}
+    const roof=shade(new TH.Mesh(new TH.ConeGeometry(.8,.5,4),std(C.roof)));roof.rotation.y=Math.PI/4;roof.position.y=2.24;
+    const fi=g.makeFire(.7,.85,7.7,['#ff4a10','#ffb030','#fff2c0']);fi.position.y=1.15;
+    const gw=g.glowS(0xffaa78,4);gw.position.y=1.55;o.add(post,base,lamp,roof,fi,gw);o.position.set(X3(gl.x+24),Y3(gl.y+64),0);grp.add(o);dyn.goal={o,lamp,lmOff,lmOn,fire:fi,gw};dyn.fires.push(fi)}
+  // embers to collect: glowing coals
+  const emG=new TH.IcosahedronGeometry(bright?.19:.16,1),emM=new TH.MeshBasicMaterial({color:c3(bright?'#ff8a1c':'#ffd27a'),toneMapped:false});
   for(const e of L.emb){const o=new TH.Group(),s=new TH.Mesh(emG,emM),gw=g.glowS(bright?0xff7a20:0xffa050,bright?.9:1.5);o.add(s,gw);o.position.set(X3(e.x),Y3(e.y),0);grp.add(o);dyn.emb.push({e,o})}
   // beetles and bats
-  for(const e of L.ens){const o=new TH.Group(),bm=lam(C.bug,{emissive:c3(C.sheen),emissiveIntensity:.08}),ey=new TH.MeshBasicMaterial({color:c3('#ffe066')});
-    if(e.k==='bt'){const shell=new TH.Mesh(new TH.SphereGeometry(.42,18,10,0,Math.PI*2,0,Math.PI/2),bm);shell.scale.y=.95;
-      const head=new TH.Mesh(new TH.SphereGeometry(.17,12,10),bm);head.position.set(.42,.1,0);
-      const e1=new TH.Mesh(new TH.SphereGeometry(.05,6,6),ey);e1.position.set(.55,.16,.1);const e2=e1.clone();e2.position.z=-.1;
-      const lm=lam(C.legs);const legs=[];for(let k=0;k<3;k++)for(const sz of [-1,1]){const l=new TH.Mesh(box,lm);l.scale.set(.05,.18,.05);l.position.set(-.25+k*.25,-.02,sz*.3);o.add(l);legs.push(l)}
+  for(const e of L.ens){const o=new TH.Group(),bm=std(C.bug,{roughness:.25,metalness:.3,emissive:c3(C.sheen),emissiveIntensity:.06}),ey=new TH.MeshBasicMaterial({color:c3('#ffe066'),toneMapped:false});
+    if(e.k==='bt'){const shell=shade(new TH.Mesh(new TH.SphereGeometry(.42,22,12,0,Math.PI*2,0,Math.PI/2),bm));shell.scale.y=.95;
+      const head=shade(new TH.Mesh(new TH.SphereGeometry(.17,14,10),bm));head.position.set(.42,.1,0);
+      const e1=new TH.Mesh(new TH.SphereGeometry(.05,8,6),ey);e1.position.set(.55,.16,.1);const e2=e1.clone();e2.position.z=-.1;
+      const lm=std(C.legs);const legs=[];for(let k=0;k<3;k++)for(const sz of [-1,1]){const l=new TH.Mesh(box,lm);l.scale.set(.05,.2,.05);l.position.set(-.25+k*.25,-.02,sz*.3);o.add(l);legs.push(l)}
       o.add(shell,head,e1,e2);grp.add(o);dyn.ens.push({e,o,shell,legs})}
-    else{const bm2=lam(C.bat,{emissive:c3(C.bat),emissiveIntensity:.2}),body=new TH.Mesh(new TH.SphereGeometry(.22,14,10),bm2);
-      const wg=new TH.Shape();wg.moveTo(0,0);wg.lineTo(.55,.25);wg.lineTo(.42,-.12);wg.lineTo(.2,-.05);wg.closePath();
-      const wgeo=new TH.ShapeGeometry(wg),wm=lam(C.bat,{side:TH.DoubleSide,emissive:c3(C.bat),emissiveIntensity:.2});
-      const wl=new TH.Group(),wr=new TH.Group(),w1=new TH.Mesh(wgeo,wm),w2=new TH.Mesh(wgeo,wm);w1.rotation.x=Math.PI/2;w2.rotation.x=Math.PI/2;w2.scale.x=-1;wl.add(w2);wr.add(w1);
+    else{const bm2=std(C.bat,{roughness:.7,emissive:c3(C.bat),emissiveIntensity:.15}),body=shade(new TH.Mesh(new TH.SphereGeometry(.22,16,12),bm2));
+      const wg=new TH.Shape();wg.moveTo(0,0);wg.lineTo(.55,.25);wg.lineTo(.48,.02);wg.lineTo(.36,-.1);wg.lineTo(.22,-.04);wg.closePath();
+      const wgeo=new TH.ShapeGeometry(wg),wm=std(C.bat,{side:TH.DoubleSide,roughness:.8,emissive:c3(C.bat),emissiveIntensity:.15});
+      const wl=new TH.Group(),wr=new TH.Group(),w1=shade(new TH.Mesh(wgeo,wm)),w2=shade(new TH.Mesh(wgeo,wm));w1.rotation.x=Math.PI/2;w2.rotation.x=Math.PI/2;w2.scale.x=-1;wl.add(w2);wr.add(w1);
       const e1=new TH.Mesh(new TH.SphereGeometry(.045,6,6),ey);e1.position.set(-.08,.05,.19);const e2=e1.clone();e2.position.x=.08;
       o.add(body,wl,wr,e1,e2);grp.add(o);dyn.ens.push({e,o,wl,wr})}}
   g.scene.add(grp);g.lv={grp,dyn};g.lvL=L;
-  // light and sky colour for this world
+  // light for this world: sunlight on bright worlds, cool moonlight on dark ones
   const sk=WD[L.wd].sky,top=sk&&sk.g?c3(sk.g[sk.g.length-1]):c3(L.wd===1?'#ffd6f0':'#7a3658');
-  g.hemi.color.copy(top).lerp(new TH.Color(1,1,1),bright?.6:.3);g.hemi.groundColor.set(c3(C.edge));g.hemi.intensity=bright?1.9:1.6;g.sun.intensity=bright?1.8:1.3;
+  g.hemi.color.copy(top).lerp(new TH.Color(1,1,1),bright?.6:.35);g.hemi.groundColor.set(c3(C.edge));
+  g.hemi.intensity=bright?1.25:.8;g.sun.intensity=bright?2.6:.9;g.sun.color.set(bright?0xfff1dc:0xb8c4ff);
+  g.fire.material.blending=bright?THREE.NormalBlending:THREE.AdditiveBlending;g.fire.material.needsUpdate=true;
 }
 function draw3D(){
-  const g=G3,TH=g.TH;if(g.lvL!==L)buildLevel3D();const d=g.lv.dyn;
+  const g=G3,TH=g.TH;if(g.lvL!==L)buildLevel3D();const d=g.lv.dyn,tm=frame/60;
   // camera: follows the same spot as the flat view, seen from a little above and to the side
   const k=RM?0:shake,cx=X3(camX+VW/2)+(Math.random()-.5)*k/T,cy=Y3(camY+VH/2)+(Math.random()-.5)*k/T;
-  const C3=window.__cam3||[-2.6,6,20.5,-.9];g.camera.position.set(cx+C3[0],cy+C3[1],C3[2]);g.camera.lookAt(cx,cy+C3[3],0);
+  const CV=window.emberCam3||[-2.6,6,20.5,-.9],fx=CV[4]&&P?X3(P.x+10):cx,fy=CV[4]&&P?Y3(P.y):cy;g.camera.position.set(fx+CV[0],fy+CV[1],CV[2]);g.camera.lookAt(fx,fy+CV[3],0);
+  g.sun.position.set(cx-9,cy+18,16);g.sun.target.position.set(cx,cy,0);
   // crumbling stone, timed blocks, logs, mushrooms, lanterns
   for(const c of d.cr){const on=L.tl[c.k]===4;c.o.visible=on;if(on){const cr=L.cr.get(c.k);c.o.position.x=cr&&!cr.gone?(Math.random()-.5)*.09:0}}
   for(const t of d.tim){const on=sv(t.v),warn=on&&L.clk%150>110;t.o.material=on?t.on:t.off;t.on.opacity=warn&&(frame>>2)%2?.35:1;t.o.scale.setScalar(on?.94:.84)}
   for(const m of d.mv)m.o.position.set(X3(m.m.x+m.m.w/2),Y3(m.m.y+7),0);
   for(const s of d.spr){const c=s.s.c/14;s.cp.scale.set(1+c*.3,1-c*.45,1+c*.3)}
-  for(const c of d.ck){c.lamp.material=c.c.on?c.lmOn:c.lmOff;c.gl.visible=!!c.c.on}
-  {const G=d.goal,lit=L.won||state==='clear',pulse=.5+.5*Math.sin(frame*.06);G.lamp.material=lit?G.lmOn:G.lmOff;G.fire.visible=lit;G.fire.scale.y=1.3+Math.sin(frame*.3)*.15;
+  for(const c of d.ck){c.lamp.material=c.c.on?c.lmOn:c.lmOff;c.gl.visible=c.fi.visible=!!c.c.on}
+  {const G=d.goal,lit=L.won||state==='clear',pulse=.5+.5*Math.sin(frame*.06);G.lamp.material=lit?G.lmOn:G.lmOff;G.fire.visible=lit;
     const s=lit?5.5:2.2+pulse*.7;G.gw.scale.set(s,s,1);G.gw.material.opacity=lit?.9:.45}
-  for(const m of d.emb){m.o.visible=!m.e.got;if(!m.e.got){m.o.position.y=Y3(m.e.y+Math.sin(frame*.06+m.e.ph)*3);m.o.children[0].rotation.y=frame*.03}}
+  for(const f of d.fires){f.material.uniforms.uTime.value=tm;f.quaternion.copy(g.camera.quaternion)}
+  for(const m of d.emb){m.o.visible=!m.e.got;if(!m.e.got){m.o.position.y=Y3(m.e.y+Math.sin(frame*.06+m.e.ph)*3);m.o.children[0].rotation.set(frame*.02,frame*.03,0);
+    const fl=.9+.1*Math.sin(frame*.4+m.e.ph*5);m.o.children[1].material.opacity=fl}}
   for(const n of d.ens){const e=n.e,vis=e.dead<=24;n.o.visible=vis;if(!vis)continue;const a=e.dead?1-e.dead/24:1;
     if(e.k==='bt'){n.o.position.set(X3(e.x+12),Y3(e.y+e.h-4),0);n.o.rotation.y=e.vx>0?0:Math.PI;n.shell.scale.y=e.dead?.35:.95;n.o.scale.setScalar(a);
       n.legs.forEach((l,i)=>l.rotation.z=Math.sin(frame*.3+i*2)*.5)}
     else{const fl=Math.sin(frame*.4+e.t);n.o.position.set(X3(e.x+12),Y3(e.y+8),0);n.wl.rotation.z=-.3-fl*.7;n.wr.rotation.z=.3+fl*.7;n.o.scale.setScalar(a)}}
   // the flame
-  const p=P;g.pGroup.visible=!!(p&&!p.dead);g.blob.visible=g.pGroup.visible;
-  if(g.pGroup.visible){const s=SK(),bx=p.x+p.w/2,by=p.y+p.h,lean=Math.max(-6,Math.min(6,-p.vx*1.4)),fl=Math.sin(frame*.35)*2;
-    g.pGroup.position.set(X3(bx),Y3(by),0);g.flame.scale.set(p.sx,p.sy*(1+fl*.012),p.sx);g.flame.rotation.z=-lean*.035;g.flame.rotation.y=p.face>0?.25:-.25;
-    const blink=p.inv&&(frame>>2)%2;g.flame.visible=!blink;
-    const hue=s.spark==='hue',ca=hue?new TH.Color(hueAt()):c3(s.a),cb=hue?new TH.Color(hueAt(200)):c3(s.b),pos=g.fOut.geometry.attributes.position,colA=g.fOut.geometry.attributes.color,top=36/T;
-    for(let i=0;i<pos.count;i++){const t=Math.max(0,Math.min(1,pos.getY(i)/top));g.tmpC.copy(cb).lerp(ca,t);colA.setXYZ(i,g.tmpC.r,g.tmpC.g,g.tmpC.b)}colA.needsUpdate=true;
-    g.fIn.material.color.set(c3(s.in));const al=s.alpha?s.alpha+.12*Math.sin(frame*.08):1;g.fOut.material.opacity=al;g.fIn.material.opacity=al;
-    g.eyeM.color.set(c3(s.eye));const ex=p.face*2.5/T,eb=(frame%220)<6;
-    g.eyes.forEach((e,i)=>{e.position.set(ex+(i?4:-4)/T,10/T,11/T);e.scale.y=(eb?.6:2.9)/T});
-    const gcol=new TH.Color(`rgb(${s.gl})`);g.fGlow.material.color.copy(gcol);g.fGlow.position.set(0,14/T,0);g.fGlow.material.opacity=.55;
-    g.pl.color.copy(gcol);g.pl.position.set(X3(bx),Y3(by-16),1.4);g.pl.intensity=6;
-    g.shield.visible=s.id==='guardian'&&!!p.shield;g.shield.position.set(0,16/T,0);g.shieldM.opacity=.55+.25*Math.sin(frame*.1);
-    // soft shadow on the ground below
+  const p=P;g.pGroup.visible=!!(p&&!p.dead);
+  if(g.pGroup.visible){const s=SK(),bx=p.x+p.w/2,by=p.y+p.h,lean=Math.max(-6,Math.min(6,-p.vx*1.4));
+    g.pGroup.position.set(X3(bx),Y3(by)-.08,0);g.face.quaternion.copy(g.camera.quaternion);g.face.scale.set(p.sx,p.sy,1);
+    g.face.visible=!(p.inv&&(frame>>2)%2);
+    const u=g.fire.material.uniforms,hue=s.spark==='hue';u.uTime.value=tm;u.uLean.value=lean*-.045;
+    u.uOuter.value.copy(hue?new TH.Color(hueAt(200)):c3(s.b));u.uMid.value.copy(hue?new TH.Color(hueAt(90)):c3(s.a));u.uCore.value.copy(c3(s.in));
+    u.uAlpha.value=s.alpha?s.alpha+.12*Math.sin(frame*.08):1;
+    // dark flames (like Shadow Flame) are drawn normally, bright ones glow (added light)
+    const dark=c3(s.b).getHSL({h:0,s:0,l:0}).l<.2,key=s.id+(dark?'d':'')+WD[L.wd].bright;
+    if(g.skinKey!==key){g.skinKey=key;g.fire.material.blending=dark||WD[L.wd].bright?TH.NormalBlending:TH.AdditiveBlending;g.fire.material.needsUpdate=true}
+    g.eyeM.color.set(c3(s.eye));const eb=(frame%220)<6,ex=p.face*.07;
+    g.eyes.forEach((e,i)=>{e.position.set(ex+(i?.1:-.1),.42,.02);e.scale.set(.045,eb?.012:.07,1)});
+    const gcol=new TH.Color(`rgb(${s.gl})`),flick=.82+.1*Math.sin(frame*.47)+.08*Math.sin(frame*1.31+1.7);
+    g.fGlow.material.color.copy(gcol);g.fGlow.position.set(0,.55,0);g.fGlow.material.opacity=.4*flick;
+    g.pl.color.copy(gcol);g.pl.position.set(X3(bx)+(Math.sin(frame*.7)*.05),Y3(by-18),1.1);g.pl.intensity=9*flick;
+    g.shield.visible=s.id==='guardian'&&!!p.shield;g.shield.position.set(0,.55,0);g.shieldM.opacity=.55+.25*Math.sin(frame*.1);
+    // warm light on the ground below
     const tx=Math.floor(bx/T);let ty=Math.max(0,Math.floor(by/T));while(ty<L.H&&!floorish(tx,ty))ty++;
-    if(ty<L.H){const dist=ty-by/T;g.blob.visible=dist<6;g.blob.position.set(X3(bx),-ty+.02,0);const s2=Math.max(.3,1-dist*.15);g.blob.scale.set(s2,s2,1);g.blob.material.opacity=.35*s2}else g.blob.visible=false}
-  else{g.pl.intensity=0}
+    if(ty<L.H){const dist=ty-by/T;g.pool.visible=dist<5;g.pool.position.set(X3(bx),-ty+.03,0);const s2=Math.max(.35,1-dist*.15);g.pool.scale.set(s2,s2,1);
+      g.pool.material.color.copy(gcol);g.pool.material.opacity=(WD[L.wd].bright?.25:.5)*s2*flick}else g.pool.visible=false;
+    // sparks rising from the flame
+    if(state==='play'&&!RM&&frame%5===0&&parts.length<400){const sc=s.spark&&s.spark!=='hue'?s.spark:hue?hueAt():s.a;
+      parts.push({x:bx+(Math.random()-.5)*12,y:by-30,vx:(Math.random()-.5)*.5,vy:-.8-Math.random()*.9,l:38,ml:38,c:sc,s:2.2,g:-.015,add:true})}}
+  else{g.pl.intensity=0;g.pool.visible=false}
   // sparks and dust
   let na=0,nn=0;for(const q of parts){const m=q.add?g.partsA:g.partsN,i=q.add?na++:nn++;if(i>=500)continue;const a=q.l/q.ml,s=q.s*(q.add?a*.6+.4:1)/T;
     g.dummy.position.set(X3(q.x),Y3(q.y),.3);g.dummy.rotation.set(frame*.05,frame*.07,0);g.dummy.scale.set(s,s,s);g.dummy.updateMatrix();m.setMatrixAt(i,g.dummy.matrix);m.setColorAt(i,g.tmpC.set(c3(q.c)).multiplyScalar(q.add?a:1))}
@@ -1560,7 +1627,7 @@ addEventListener('blur',()=>{K.l=K.r=K.j=K.d=0;pause()});
 // Android app hooks: the back button steps out one screen at a time; false means leave the app
 window.emberBack=()=>{if(keyOpen){keyPanel(false);return true}if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
   if(state==='play'){pause();return true}if(state==='pause'){resume();return true}if(state==='clear'){menu();return true}return false};
-window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};
+window.emberPause=()=>{K.l=K.r=K.j=K.d=0;pause()};window.__T={go:n=>{MW=LEVELS[n].wd||0;start(n)}};//TESTHOOK
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 // Move pad: one area for both arrows, so a thumb can slide from left to right without lifting
 {const mv=$('padMove');let id=null;
