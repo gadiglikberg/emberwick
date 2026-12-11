@@ -1634,7 +1634,7 @@ function draw3D(){
   const chase=Z3&&CHASE&&P&&state!=='menu'&&!window.emberCam3;let sx=cx,sy=cy;
   if(chase){const tx=X3(P.x+P.w/2),ty=Y3(P.y+P.h),tz=(P.z||0)/T;if(!g.ch||g.ch.L!==L)g.ch={L,x:tx,y:ty,z:tz};const ch=g.ch;
     ch.x+=(tx-ch.x)*.25;ch.y+=(ty-ch.y)*(P.dead?.03:.09);ch.z+=(tz-ch.z)*.1;const j=(Math.random()-.5)*k/T;
-    g.camera.position.set(ch.x-5+j,ch.y+2.6+j,ch.z*.6);g.camera.lookAt(ch.x+5,ch.y+.6,ch.z*.4);sx=ch.x+12;sy=ch.y;
+    g.camera.position.set(ch.x-5.6+j,ch.y+5.8+j,ch.z*.6);g.camera.lookAt(ch.x+4.5,ch.y-.2,ch.z*.4);sx=ch.x+12;sy=ch.y;
     g.cutU.value.set(tx,ty,1)}else g.cutU.value.z=0;
   {const fov=chase?62:38;if(g.camera.fov!==fov){g.camera.fov=fov;g.camera.updateProjectionMatrix()}}
   if(g.scene.fog){g.scene.fog.near=chase?11:(L.wd===9?40:24);g.scene.fog.far=chase?(L.wd===9?80:58):(L.wd===9?110:74)}
