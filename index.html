@@ -87,6 +87,8 @@ button.go{background:var(--flame);border-color:var(--flame);color:#2a0f12}
 #padMove.stick{width:150px;height:150px;border-radius:50%;border:1.5px solid var(--line);background:#1a0f29b8;position:relative;display:grid;place-items:center;touch-action:none;margin-top:-82px}
 #padMove.stick button{display:none}#padMove.stick #knob{width:62px;height:62px;border-radius:50%;background:var(--panel);border:1.5px solid var(--line);pointer-events:none;transition:transform .05s}
 #padMove.stick.on #knob{border-color:var(--gold);background:var(--line)}
+#joyZone{position:fixed;left:0;top:22vh;bottom:0;width:46vw;z-index:10;touch-action:none;-webkit-user-select:none;user-select:none}
+#padMove.stick.joy{pointer-events:none!important;transition:opacity .2s;opacity:.55}#padMove.stick.joy.on{opacity:1;transition:none}#padMove.stick.joy #knob{transition:none}
 .help{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px 28px;color:var(--mute);font-size:15px}
 .help div{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
 .help strong{color:var(--ink);min-width:6.5em}
@@ -248,6 +250,7 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
     </div>
   </div>
 
+  <div id="joyZone" hidden></div>
   <div class="pad" id="pad">
     <div id="padMove">
       <button data-k="l" aria-label="Move left"><svg width="26" height="26" viewBox="0 0 24 24"><path d="M16 4 6 12l10 8z" fill="currentColor"/></svg></button>
@@ -284,7 +287,7 @@ const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const APP=/[?&]app=1(&|$)/.test(location.search);if(APP)document.documentElement.classList.add('app');
 const TOUCH=APP||matchMedia('(pointer:coarse)').matches;const ADMAPP=APP&&/[?&]admin=1(&|$)/.test(location.search);
 // On phones the first hints talk about the on-screen buttons instead of keys
-const tHint=h=>!h?h:Z3&&CHASE?h.replace('Move with the arrow keys, jump with Space.',TOUCH?'Push the stick up to run, left and right to steer, tap Jump to jump.':'Run with ↑ or W, steer with ← and →, jump with Space.').replace('Press Shift or X to burst forward',TOUCH?'Tap Dash to burst forward':'Press Shift or X to burst forward'):Z3?h.replace('Move with the arrow keys, jump with Space.',TOUCH?'Drag the stick to walk anywhere, tap Jump to jump.':'Walk anywhere with the arrow keys or WASD, jump with Space.').replace('Press Shift or X to burst forward',TOUCH?'Tap Dash to burst forward':'Press Shift or X to burst forward'):!TOUCH?h:h.replace('Move with the arrow keys, jump with Space.','Slide your thumb on the arrows to move, tap Jump to jump.').replace('Press Shift or X to burst forward','Tap Dash to burst forward');
+const tHint=h=>!h?h:Z3&&CHASE?h.replace('Move with the arrow keys, jump with Space.',TOUCH?'Put your thumb anywhere on the left side and slide it up to run, left or right to steer. Push a little to walk slowly. Tap Jump to jump.':'Run with ↑ or W, steer with ← and →, jump with Space.').replace('Press Shift or X to burst forward',TOUCH?'Tap Dash to burst forward':'Press Shift or X to burst forward'):Z3?h.replace('Move with the arrow keys, jump with Space.',TOUCH?'Put your thumb anywhere on the left side and slide it to walk any way. Push a little to walk slowly. Tap Jump to jump.':'Walk anywhere with the arrow keys or WASD, jump with Space.').replace('Press Shift or X to burst forward',TOUCH?'Tap Dash to burst forward':'Press Shift or X to burst forward'):!TOUCH?h:h.replace('Move with the arrow keys, jump with Space.','Slide your thumb on the arrows to move, tap Jump to jump.').replace('Press Shift or X to burst forward','Tap Dash to burst forward');
 const PAL=[
   {stone:'#2b1d3a',stone2:'#3a2950',edge:'#1d1328',moss:'#3f8f7a',moss2:'#7ed6b2',wood:'#8b5a3c',wood2:'#b47c52',peg:'#5a3626',thorn:'#e8d6f7',thornB:'#5b3f73',crum:'#584370',crum2:'#7a6294',
    log:'#5e3f2b',ring:'#8a6142',post:'#3b2a4f',roof:'#2a1c3a',unlit:'#4b3863',bug:'#24162f',legs:'#120a1a',sheen:'#4fb99a',bat:'#1a0f24',vig:'rgba(12,5,20,.6)'},
@@ -899,7 +902,7 @@ const dust=(x,y,n)=>puff(x,y,n,{a:-Math.PI/2,sp:2.6,v:1.6,c:'#9a86b3',s:3,g:.02,
 
 /* ---------- Flow ---------- */
 const OV=['menu','pause','clear','shop'];
-function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('vcube').hidden=!(Z3&&(id===null||id==='pause'));$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
+function show(id){OV.forEach(o=>$(o).hidden=o!==id);{const jz=$('joyZone');if(jz)jz.hidden=!(Z3&&TOUCH&&id===null)}$('vcube').hidden=!(Z3&&(id===null||id==='pause'));$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
   // Phones: full screen while playing, buttons only while the flame can move
   const fs=TOUCH&&(id===null||id==='pause'||id==='clear');document.body.classList.toggle('fs',fs);$('pad').hidden=TOUCH&&id!==null;
   if(fs&&!APP&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
@@ -1063,7 +1066,7 @@ function upPlayer(){
   if(p.dead){p.dead--;if(!p.dead)respawn();return}
   if(L.won)return;
   if(p.on){p.x+=p.on.ddx;p.y+=p.on.ddy}
-  const ab=L.d.ab,dir=(K.r?1:0)-(K.l?1:0),gm=L.d.gm||1,js=JS(),wind=L.d.wind||0,ice=p.gr&&p.ice;
+  const an=K.ax!=null,ab=L.d.ab,dir=an?(Math.abs(K.ax)>.12?Math.sign(K.ax):0):(K.r?1:0)-(K.l?1:0),gm=L.d.gm||1,js=JS(),wind=L.d.wind||0,ice=p.gr&&p.ice;
   if(Q.j){p.jb=8;Q.j=0}else if(p.jb)p.jb--;
   const wantDash=Q.d;Q.d=0;if(p.dcd)p.dcd--;
   if(p.gr)p.coy=7;else if(p.coy)p.coy--;
@@ -1075,9 +1078,9 @@ function upPlayer(){
   }else{
     if(dir){p.vx+=dir*(p.gr?(ice?.2:.7):.5);p.face=dir}else p.vx*=p.gr?(ice?.96:.7):.93;
     if(Math.abs(p.vx)<.05)p.vx=0;
-    {const mv=MAXV*(has('quick')?1.3:1);p.vx=Math.max(-mv,Math.min(mv,p.vx))}
-    if(Z3){const dz=(K.dn?1:0)-(K.u?1:0);if(dz)p.vz+=dz*(p.gr?(ice?.2:.6):.45);else p.vz*=p.gr?(ice?.96:.7):.93;if(Math.abs(p.vz)<.05)p.vz=0;
-      const mz=MAXV*.85*(has('quick')?1.3:1);p.vz=Math.max(-mz,Math.min(mz,p.vz))}
+    {const mv=MAXV*(has('quick')?1.3:1)*(an&&dir?Math.min(1,.3+Math.abs(K.ax)*.85):1);p.vx=Math.max(-mv,Math.min(mv,p.vx))}
+    if(Z3){const dz=K.az!=null?(Math.abs(K.az)>.12?Math.sign(K.az):0):(K.dn?1:0)-(K.u?1:0);if(dz)p.vz+=dz*(p.gr?(ice?.2:.6):.45);else p.vz*=p.gr?(ice?.96:.7):.93;if(Math.abs(p.vz)<.05)p.vz=0;
+      const mz=MAXV*.85*(has('quick')?1.3:1)*(K.az!=null&&dz?Math.min(1,.3+Math.abs(K.az)*.85):1);p.vz=Math.max(-mz,Math.min(mz,p.vz))}
     p.vy=Math.min(p.vy+GRAV*gm,MAXF*(gm<1?.6:1));if(has('feather')&&K.j&&p.vy>1.6)p.vy=1.6;
     if(!K.j&&p.vy<-3*js&&!p.spr)p.vy+=.8*gm;
     if(p.jb){
@@ -1417,9 +1420,9 @@ let ORB={y:0,p:.8,d:8.1},ORBT=null;try{const o=JSON.parse(localStorage.getItem('
 const saveOrb=()=>{try{localStorage.setItem('emberwick-orb',JSON.stringify(ORB))}catch(e){}};
 const IN={f:0,s:0},RK={u:0,dn:0,l:0,r:0};
 const rkIn=()=>{IN.f=RK.u-RK.dn;IN.s=RK.r-RK.l};
-const clearIn=()=>{RK.u=RK.dn=RK.l=RK.r=0;IN.f=IN.s=0};
+const clearIn=()=>{RK.u=RK.dn=RK.l=RK.r=0;IN.f=IN.s=IN.an=0;K.ax=K.az=null};
 // turn "forward/back/left/right as seen on screen" into the game's run and depth directions
-function dirApply(){const c=Math.cos(ORB.y),n=Math.sin(ORB.y),wx=IN.f*c+IN.s*n,wz=-IN.f*n+IN.s*c,t=.38;K.r=+(wx>t);K.l=+(wx<-t);K.dn=+(wz>t);K.u=+(wz<-t)}
+function dirApply(){const c=Math.cos(ORB.y),n=Math.sin(ORB.y),wx=IN.f*c+IN.s*n,wz=-IN.f*n+IN.s*c,t=.38;K.r=+(wx>t);K.l=+(wx<-t);K.dn=+(wz>t);K.u=+(wz<-t);if(IN.an){K.ax=wx;K.az=wz}else K.ax=K.az=null}
 // glide to a side picked on the cube
 function orbStep(){if(!ORBT)return;let dy=ORBT.y-ORB.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));ORB.y+=dy*.16;ORB.p+=(ORBT.p-ORB.p)*.16;
   if(Math.abs(dy)<.004&&Math.abs(ORBT.p-ORB.p)<.004){ORB.y=ORBT.y;ORB.p=ORBT.p;ORBT=null;saveOrb()}}
@@ -1973,11 +1976,26 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
     if(Z3){const dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2),r=b.width/2,dz=r*.28,m=Math.min(1,Math.hypot(dx,dy)/(r*.6));
       if(CHASE){const h=Math.hypot(dx,dy);IN.f=h>dz?-dy/h:0;IN.s=h>dz?dx/h:0}else{K.l=+(dx<-dz);K.r=+(dx>dz);K.u=+(dy<-dz);K.dn=+(dy>dz)}const kn=$('knob'),a=Math.atan2(dy,dx);kn.style.transform=`translate(${Math.cos(a)*m*r*.42}px,${Math.sin(a)*m*r*.42}px)`;mv.classList.add('on');return}
     const d=e.clientX<b.left+b.width/2?'l':'r';K.l=+(d==='l');K.r=+(d==='r');for(const x of mv.children)x.classList.toggle('on',x.dataset.k===d)};
-  const off=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=K.u=K.dn=0;IN.f=IN.s=0;for(const x of mv.children)x.classList.remove('on');mv.classList.remove('on');const kn=$('knob');if(kn)kn.style.transform=''};
+  const off=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=K.u=K.dn=0;IN.f=IN.s=IN.an=0;K.ax=K.az=null;for(const x of mv.children)x.classList.remove('on');mv.classList.remove('on');const kn=$('knob');if(kn)kn.style.transform=''};
   mv.addEventListener('pointerdown',e=>{e.preventDefault();au();id=e.pointerId;try{mv.setPointerCapture(id)}catch(_){};dir(e)});
   mv.addEventListener('pointermove',e=>{if(e.pointerId===id)dir(e)});
   for(const t of ['pointerup','pointercancel','lostpointercapture'])mv.addEventListener(t,off);
   mv.addEventListener('contextmenu',e=>e.preventDefault());mv.style.touchAction='none'}
+// The joystick: put a thumb anywhere on the left part of the screen and the stick jumps under it.
+// Slide to move in any direction; a small push walks slowly, a full push runs. Slide past the edge and the stick follows the thumb.
+if(Z3&&TOUCH){const z=$('joyZone'),mv=$('padMove');mv.classList.add('joy');let id=null,ox=0,oy=0;
+  const R=()=>mv.getBoundingClientRect().width/2;
+  const place=(x,y)=>{mv.style.transform='';const b=mv.getBoundingClientRect();mv.style.transform=`translate(${x-(b.left+b.width/2)}px,${y-(b.top+b.height/2)}px)`};
+  const move=e=>{const r=R(),full=r*.62,dead=r*.13;let dx=e.clientX-ox,dy=e.clientY-oy,h=Math.hypot(dx,dy);
+    if(h>full*1.35){const k=(h-full*1.35)/h;ox+=dx*k;oy+=dy*k;place(ox,oy);dx=e.clientX-ox;dy=e.clientY-oy;h=Math.hypot(dx,dy)}
+    const m=h<dead?0:Math.min(1,(h-dead)/(full-dead)),ux=h?dx/h*m:0,uy=h?dy/h*m:0;
+    if(CHASE){IN.f=-uy;IN.s=ux;IN.an=1}else{K.ax=ux;K.az=uy;K.l=+(ux<-.3);K.r=+(ux>.3);K.u=+(uy<-.3);K.dn=+(uy>.3)}
+    const kn=$('knob');if(kn)kn.style.transform=`translate(${ux*r*.42}px,${uy*r*.42}px)`};
+  z.addEventListener('pointerdown',e=>{if(id!==null)return;e.preventDefault();au();id=e.pointerId;try{z.setPointerCapture(id)}catch(_){}ox=e.clientX;oy=e.clientY;place(ox,oy);mv.classList.add('on');move(e)});
+  z.addEventListener('pointermove',e=>{if(e.pointerId===id)move(e)});
+  const end=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=K.u=K.dn=0;IN.f=IN.s=IN.an=0;K.ax=K.az=null;mv.classList.remove('on');mv.style.transform='';const kn=$('knob');if(kn)kn.style.transform=''};
+  for(const t of ['pointerup','pointercancel','lostpointercapture'])z.addEventListener(t,end);
+  z.addEventListener('contextmenu',e=>e.preventDefault())}
 for(const b of document.querySelectorAll('#pad button[data-k="j"],#pad button[data-k="d"]')){const k=b.dataset.k;
   const on=e=>{e.preventDefault();au();if(!K[k]&&(k==='j'||k==='d'))Q[k]=1;K[k]=1;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(_){}};
   const off=()=>{K[k]=0;b.classList.remove('on')};
