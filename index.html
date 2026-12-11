@@ -609,11 +609,11 @@ for(const w of WD)if(w.pal)PAL.push(w.pal);
 const mulberry=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 // Seeds that were swapped after the finishability check ('world,path': seed)
 const RESEED={};
-function genPath(w,k,seed){
-  const D=WD[w],G=D.gen,r=mulberry(seed*1000003+w*7919+k*104729+11),ri=(a,b)=>a+Math.floor(r()*(b-a+1));
-  const segs=Object.entries(G.seg),tot=segs.reduce((a,s)=>a+s[1],0);
+function genPath(w,k,seed,X){
+  const D=WD[w],G=X?{seg:X.seg}:D.gen,r=mulberry(seed*1000003+w*7919+k*104729+11),ri=(a,b)=>a+Math.floor(r()*(b-a+1));
+  const segs=Object.entries(X?X.seg:{...G.seg,arc:2,stomp:1.2,...(G.ceil?{}:{bounce:1.3,stash:1})}),tot=segs.reduce((a,s)=>a+s[1],0);
   const pick=()=>{let q=r()*tot;for(const [s,v] of segs){q-=v;if(q<0)return s}return 'pit'};
-  const H=15,d=k/9,len=96+k*5,cm=[],c=(...a)=>cm.push(a),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const H=15,d=X?0:k/9,len=X?X.x0+X.len:150+k*8,cm=X?X.cm:[],c=(...a)=>cm.push(a),cl=(v,a,b)=>Math.max(a,Math.min(b,v));
   let x=0,t=11,lastCk=0,mn=99,x0=0,high=false,low=false;
   const pit=n=>{c('g',x,n,H-1);c('sp',x,H-2,n)};
   // In the caverns every stretch gets a rocky roof about six tiles above its highest floor
@@ -622,7 +622,7 @@ function genPath(w,k,seed){
     if(ck){c('ck',x+1,t-1);lastCk=x}
     else{const ne=Math.floor((n-1)/2);if(ne)c('e',x+1,t-2,ne,2);if(n>=6&&r()<G.bt+d*.2)c('bt',x+n-2,t-1)}
     x+=n};
-  c('st',2,t-1);c('g',0,7,t);c('e',4,t-2,2,1);x=7;mn=t;close();
+  if(X){x=x0=lastCk=X.x0;t=X.t0;mn=t}else{c('st',2,t-1);c('g',0,7,t);c('e',4,t-2,2,1);x=7;mn=t;close()}
   while(x<len){
     const dt=high?ri(1,4):low?ri(0,2):ri(-2,2);high=low=false;t=cl(t+dt,G.ceil?8:6,12);
     const ck=x-lastCk>=30;run(ck?ri(4,6):ri(Math.max(3,5-Math.round(d*2)),8),ck);close();
@@ -638,10 +638,16 @@ function genPath(w,k,seed){
     else if(s==='spring'){c('g',x,3,t);c('spr',x+1,t-1);c('e',x+1,t-4);c('e',x+1,t-6);x+=3;t=Math.max(4,t-ri(4,5));run(ri(5,7));high=true}
     else if(s==='tunnel'){const n=ri(6,9);c('g',x,n,t);c('s',x,0,n,t-1);c('e',x+1,t-1,n-2,1);if(d>.5&&r()<.5)c('bt',x+n-3,t-1);x+=n;low=true}
     else if(s==='bats'){const n=ri(8,11);c('g',x,n,t);c('bat',x+Math.floor(n/2),t-(d>.5?2:3),2);c('e',x+2,t-2,n-4,1);x+=n}
+    // fun pieces: a rainbow of embers over a gap, mushroom trampolines, a beetle parade, a secret stash up high
+    else if(s==='arc'){const n=ri(3,4);pit(n);for(let i=0;i<n+2;i++)c('e',x-1+i,t-2-Math.round(2.6*Math.sin(Math.PI*(i+.5)/(n+2))));x+=n}
+    else if(s==='bounce'){const m=ri(2,3);for(let j=0;j<m;j++){c('g',x,2,t);c('spr',x,t-1);c('e',x,t-5);c('e',x+1,t-7);x+=2;if(j<m-1){pit(3);c('e',x+1,t-4);x+=3}}}
+    else if(s==='stomp'){c('g',x,13,t);const nb=d<.2?2:3;for(let j=0;j<nb;j++)c('bt',x+4+j*3,t-1);c('e',x+2,t-3,9,1);x+=13}
+    else if(s==='stash'){c('g',x,9,t);c('spr',x+1,t-1);const py=Math.max(1,t-6);c('p',x+3,py,4);c('e',x+3,py-1,4,1);c('e',x+1,t-4);x+=9}
     else if(s==='stairs'){const up=t>=9;for(let i=0;i<3;i++)c('g',x+i*2,2,up?t-1-i:t+1+i);t+=up?-3:3;mn=Math.min(mn,t);c('e',x+5,t-2);x+=6}
     close();
   }
   c('g',x,12,t);mn=Math.min(mn,t);c('e',x+2,t-2,3,1);c('go',x+8,t-1);x+=12;close();
+  if(X)return x;
   const wind=D.wind?+((D.wind+d*.5)*(k%2?-1:1)).toFixed(2):0;
   const hint=k===0?D.hints[0]:k===9?`The last lantern in ${D.n} waits at the very end. Good luck.`
     :wind?(wind>0?'Tailwind: the storm pushes you forward while you jump. Do not overshoot.':'Headwind: the storm pushes you back while you jump, so jump early and use your double jump.')
@@ -649,6 +655,11 @@ function genPath(w,k,seed){
   return{wd:w,n:D.names[k],w:x,h:H,ab:3,gm:D.gm||0,wind,hint,seed,cmds:cm,make(b){for(const a of this.cmds)b[a[0]](...a.slice(1))}};
 }
 for(let w=2;w<WD.length;w++)for(let k=0;k<10;k++)LEVELS.push(genPath(w,k,RESEED[w+','+k]||1));
+// The hand-made paths of the first two worlds keep going past their old finish (which becomes a checkpoint)
+for(let i=0;i<20;i++){const d=LEVELS[i];if(d.h!==15)continue;const cm=[];d.make(new Proxy({},{get:(_,k)=>(...a)=>{cm.push([k,...a])}}));
+  const gi=cm.findIndex(a=>a[0]==='go');if(gi<0)continue;const [,gx,gy]=cm.splice(gi,1)[0];cm.push(['g',gx,d.w-gx,gy+1],['ck',gx,gy]);
+  const seg=d.ab&1?{pit:2,arc:2,stomp:1.2,bounce:1.3,stash:1,plats:1,bats:1,crumble:1,spring:1}:{pit:2,arc:2,stomp:1.2,bounce:1.3,stash:1,spring:1,bats:.6};
+  d.w=genPath(i<10?0:1,i%10,1,{x0:d.w,t0:gy+1,len:46+(i%10)*3,seg,cm});d.cmds=cm;d.make=function(b){for(const a of this.cmds)b[a[0]](...a.slice(1))}}
 
 
 function build(i){
@@ -1444,9 +1455,14 @@ function cutMat(g,m){m.onBeforeCompile=sh=>{sh.uniforms.uCut=g.cutU;
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCut;varying vec3 vWp3;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uCut.z>.5&&vWp3.x<uCut.x-.7&&vWp3.y>uCut.y+.15)discard;')};return m}
 function init3D(){
   const TH=THREE,glc=$('cv3');
+  // Cartoon look: every lit surface uses flat toon shading in three steps, plain bright colours, no bumps
+  if(!TH.__toon){const grad=new TH.DataTexture(new Uint8Array([120,120,120,255,200,200,200,255,255,255,255,255]),3,1);grad.minFilter=grad.magFilter=TH.NearestFilter;grad.needsUpdate=true;
+    class Toon extends TH.MeshToonMaterial{constructor(o={}){const q={...o};for(const k of['roughness','metalness','flatShading','envMap','envMapIntensity','bumpMap','bumpScale','roughnessMap','metalnessMap','clearcoat','sheen'])delete q[k];
+      if(q.map&&q.map.userData.flat)delete q.map;q.gradientMap=grad;super(q)}}
+    TH.MeshStandardMaterial=Toon;TH.__toon=1}
   let r;try{r=new TH.WebGLRenderer({canvas:glc,antialias:true,alpha:true,powerPreference:'high-performance'})}catch(e){return null}
   r.setPixelRatio(Math.min(devicePixelRatio||1,TOUCH?1.5:2));r.setSize(VW,VH,false);r.setClearColor(0,0);
-  r.toneMapping=TH.ACESFilmicToneMapping;r.toneMappingExposure=1.15;
+  r.toneMapping=TH.NoToneMapping;
   r.shadowMap.enabled=true;r.shadowMap.type=TH.PCFSoftShadowMap;
   const scene=new TH.Scene(),camera=new TH.PerspectiveCamera(38,VW/VH,.5,200);
   const hemi=new TH.HemisphereLight(0xffffff,0x332244,1);scene.add(hemi);
@@ -1462,7 +1478,7 @@ function init3D(){
   const rainD=[...Array(RN)].map(()=>({x:Math.random()*30-15,y:Math.random()*18-6,z:Math.random()*12-6,v:.42+Math.random()*.2}));
   // grey textures, tinted by each world's colours
   const tex=(draw,rep=1)=>{const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');draw(x);const t=new TH.CanvasTexture(c);
-    t.colorSpace=TH.SRGBColorSpace;t.wrapS=t.wrapT=TH.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;return t};
+    t.colorSpace=TH.SRGBColorSpace;t.wrapS=t.wrapT=TH.RepeatWrapping;t.repeat.set(rep,rep);t.anisotropy=4;t.userData.flat=1;return t};
   const R=(a,b)=>a+Math.random()*(b-a);
   const stoneT=tex(x=>{x.fillStyle='#c9c9c9';x.fillRect(0,0,128,128);
     for(let i=0;i<900;i++){const v=R(150,235)|0;x.fillStyle=`rgba(${v},${v},${v},${R(.15,.5)})`;const s=R(2,9);x.fillRect(R(0,128),R(0,128),s,s)}
@@ -1618,7 +1634,7 @@ function buildLevel3D(){
   // light for this world: sunlight on bright worlds, cool moonlight on dark ones
   const sk=WD[L.wd].sky,top=sk&&sk.g?c3(sk.g[sk.g.length-1]):c3(L.wd===1?'#ffd6f0':'#7a3658');
   g.hemi.color.copy(top).lerp(new TH.Color(1,1,1),bright?.6:.35);g.hemi.groundColor.set(c3(C.edge));
-  g.hemi.intensity=g.hemiBase=bright?1.25:.8;g.flash=0;g.rain.visible=L.wd===7;g.sun.intensity=bright?2.6:.9;g.sun.color.set(bright?0xfff1dc:0xb8c4ff);
+  g.hemi.intensity=g.hemiBase=bright?1.5:1.5;g.flash=0;g.rain.visible=L.wd===7;g.sun.intensity=bright?2.2:1.5;g.sun.color.set(bright?0xfff1dc:0xb8c4ff);
   g.fire.material.blending=bright?THREE.NormalBlending:THREE.AdditiveBlending;g.fire.material.needsUpdate=true;
 }
 function draw3D(){
@@ -1637,7 +1653,7 @@ function draw3D(){
     g.camera.position.set(ch.x-5.6+j,ch.y+5.8+j,ch.z*.6);g.camera.lookAt(ch.x+4.5,ch.y-.2,ch.z*.4);sx=ch.x+12;sy=ch.y;
     g.cutU.value.set(tx,ty,1)}else g.cutU.value.z=0;
   {const fov=chase?62:38;if(g.camera.fov!==fov){g.camera.fov=fov;g.camera.updateProjectionMatrix()}}
-  if(g.scene.fog){g.scene.fog.near=chase?11:(L.wd===9?40:24);g.scene.fog.far=chase?(L.wd===9?80:58):(L.wd===9?110:74)}
+  if(g.scene.fog){g.scene.fog.near=chase?30:(L.wd===9?50:40);g.scene.fog.far=chase?(L.wd===9?110:95):(L.wd===9?140:120)}
   if(g.lv.dyn.front)g.lv.dyn.front.visible=chase;g.chase=chase;
   g.sun.position.set(sx-9,sy+18,16);g.sun.target.position.set(sx,sy,0);
   {const md=g.motes.geometry.attributes.position,mk=g.lv.mk;g.motes.visible=!!mk&&!RM;if(g.motes.visible){g.motes.material.color.set(mk.c);g.motes.material.size=mk.s*(g.chase?.45:1);
@@ -1704,7 +1720,7 @@ function draw3D(){
     g.cheeks.forEach((c,i)=>c.position.set(ex+(i?.21:-.21),.36,.6));g.smile.position.set(ex,.37-ey,.62);g.smile.scale.set(1,p.gr?1:1.4,1);
     const gcol=new TH.Color(`rgb(${s.gl})`),flick=.82+.1*Math.sin(frame*.47)+.08*Math.sin(frame*1.31+1.7);
     g.fGlow.material.color.copy(gcol);g.fGlow.position.set(0,.5,0);g.fGlow.material.opacity=.4*flick;
-    g.pl.color.copy(gcol);g.pl.position.set(X3(bx)+(Math.sin(frame*.7)*.05),Y3(by-18),pz+1.1);g.pl.intensity=9*flick;
+    g.pl.color.copy(gcol);g.pl.position.set(X3(bx)+(Math.sin(frame*.7)*.05),Y3(by-18),pz+1.1);g.pl.intensity=3.5*flick;
     g.shield.visible=s.id==='guardian'&&!!p.shield;g.shield.position.set(0,.55,0);g.shieldM.opacity=.55+.25*Math.sin(frame*.1);
     // warm light on the ground below
     const tx=Math.floor(bx/T);let ty=Math.max(0,Math.floor(by/T));while(ty<L.H&&!floorish(tx,ty))ty++;
@@ -1818,13 +1834,13 @@ function renderPost(g){const r=g.r;if(g.post===undefined)g.post=setupPost(g);con
     q.quad.material=q.bright;r.setRenderTarget(q.A);r.render(q.scn,q.cam);
     for(const st of [1,2.2]){q.quad.material=q.blur;q.blur.uniforms.t.value=q.A.texture;q.blur.uniforms.d.value.set(st/q.w,0);r.setRenderTarget(q.B);r.render(q.scn,q.cam);
       q.blur.uniforms.t.value=q.B.texture;q.blur.uniforms.d.value.set(0,st/q.h);r.setRenderTarget(q.A);r.render(q.scn,q.cam)}
-    q.fin.uniforms.k.value=WD[L.wd].bright?.5:.9;q.bright.uniforms.th.value=WD[L.wd].bright?1:.72;q.quad.material=q.fin;r.setRenderTarget(null);r.render(q.scn,q.cam)}
+    q.fin.uniforms.k.value=WD[L.wd].bright?.25:.5;q.bright.uniforms.th.value=WD[L.wd].bright?1.05:.95;q.quad.material=q.fin;r.setRenderTarget(null);r.render(q.scn,q.cam)}
   catch(e){g.post=null;r.setRenderTarget(null);r.render(g.scene,g.camera)}}
 // The shop shows each flame for real: standing on a little stone stand, burning, lighting the stone, slowly turning
 function shop3D(){if(!USE3D||!G3||G3fail)return null;if(G3.shop!==undefined)return G3.shop;const g=G3,TH=g.TH;
   try{const cvs=document.createElement('canvas');cvs.width=192;cvs.height=228;
     const r=new TH.WebGLRenderer({canvas:cvs,antialias:true,alpha:true,preserveDrawingBuffer:true});r.setPixelRatio(1);r.setSize(192,228,false);r.setClearColor(0,0);
-    r.toneMapping=TH.ACESFilmicToneMapping;r.toneMappingExposure=1.1;r.shadowMap.enabled=true;
+    r.toneMapping=TH.NoToneMapping;r.shadowMap.enabled=true;
     const sc=new TH.Scene(),cam=new TH.PerspectiveCamera(30,192/228,.1,50);cam.position.set(0,1.35,4.6);cam.lookAt(0,.78,0);
     sc.add(new TH.HemisphereLight(0x9a88c0,0x1a1020,.7));const key=new TH.DirectionalLight(0xc8c0ff,.6);key.position.set(-2,4,3);sc.add(key);
     const std=(c,o={})=>new TH.MeshStandardMaterial({color:c3(c),roughness:.9,...o});
