@@ -72,6 +72,7 @@ button.go{background:var(--flame);border-color:var(--flame);color:#2a0f12}
 .lv b{font:400 17px/1.2 'Lilita One',sans-serif}
 .lv small{color:var(--mute);font-size:13px;font-weight:600}
 .tools{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:2}
+.stage #vcube{position:absolute;inset:auto;top:62px;right:12px;left:auto;bottom:auto;width:100px;height:100px;z-index:2;touch-action:none;cursor:grab;aspect-ratio:1}#vcube:active{cursor:grabbing}
 .tools button{width:44px;height:44px;padding:0;display:grid;place-items:center;background:#1a0f29b8}
 .tools button[aria-pressed="true"]{color:var(--mute)}
 .stats{display:flex;justify-content:center;gap:clamp(16px,4vw,40px);flex-wrap:wrap}
@@ -133,7 +134,7 @@ html.app #admLog{max-height:5.2em}html.app .adm h3 span{visibility:hidden}
 #admIn:focus,#admKeyIn:focus{outline:2px solid var(--gold);outline-offset:1px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 @media (max-width:600px){.skins{grid-template-columns:repeat(2,minmax(0,1fr))}.skin small{display:none}}
-@media (max-width:600px){.tools{top:6px;right:6px;gap:6px}.tools button{width:34px;height:34px;min-height:34px;border-radius:9px}.lv{grid-template-columns:repeat(2,minmax(0,1fr))}.lv button{padding:8px 10px}.lv b{font-size:15px}}
+@media (max-width:600px){.stage #vcube{top:44px;right:6px;width:76px;height:76px}.tools{top:6px;right:6px;gap:6px}.tools button{width:34px;height:34px;min-height:34px;border-radius:9px}.lv{grid-template-columns:repeat(2,minmax(0,1fr))}.lv button{padding:8px 10px}.lv b{font-size:15px}}
 /* Phones: while playing, the stage fills the screen and the buttons float over it */
 button{touch-action:manipulation}
 .stage,.pad{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -143,7 +144,7 @@ body.fs{overflow:hidden}
 body.fs .stage{position:fixed;inset:0;z-index:10;border-radius:0;box-shadow:none;background:#05020a}
 body.fs .stage::before{display:none}
 body.fs canvas{object-fit:contain}
-body.fs .tools{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}
+body.fs .tools{top:max(8px,env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right))}body.fs .stage #vcube{right:max(10px,env(safe-area-inset-right))}
 body.fs .pad{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:11;align-items:flex-end;pointer-events:none;
   padding:0 max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
 body.fs .pad>div{pointer-events:auto}
@@ -183,6 +184,7 @@ html.app #shop .card h2,html.app #clear .card h2{font-size:28px}
   <div class="stage" id="stage">
     <canvas id="cv" tabindex="0" aria-label="Emberwick game screen"></canvas>
     <canvas id="cv3" aria-hidden="true"></canvas><canvas id="hudc" aria-hidden="true"></canvas>
+    <canvas id="vcube" width="200" height="200" role="img" aria-label="View cube: drag it to turn the camera, tap a side to look from there" hidden></canvas>
     <div class="tools" id="tools">
       <button id="bAdm" aria-label="Admin console" hidden>⚙</button>
       <button id="bMu" aria-label="Music on" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M7 15.5V4.5l9-2v11" stroke="currentColor" stroke-width="2" fill="none" stroke-linejoin="round"/><circle cx="5" cy="15.5" r="2.5" fill="currentColor"/><circle cx="14" cy="13.5" r="2.5" fill="currentColor"/><path id="muX" d="M3 3l14 14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" style="display:none"/></svg></button>
@@ -897,7 +899,7 @@ const dust=(x,y,n)=>puff(x,y,n,{a:-Math.PI/2,sp:2.6,v:1.6,c:'#9a86b3',s:3,g:.02,
 
 /* ---------- Flow ---------- */
 const OV=['menu','pause','clear','shop'];
-function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
+function show(id){OV.forEach(o=>$(o).hidden=o!==id);$('vcube').hidden=!(Z3&&(id===null||id==='pause'));$('tools').hidden=id==='shop';$('bP').hidden=!(id===null||id==='pause');
   // Phones: full screen while playing, buttons only while the flame can move
   const fs=TOUCH&&(id===null||id==='pause'||id==='clear');document.body.classList.toggle('fs',fs);$('pad').hidden=TOUCH&&id!==null;
   if(fs&&!APP&&!document.fullscreenElement&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{})}
@@ -1139,6 +1141,7 @@ function step(){
   frame++;
   if(state==='menu'){camX=(Math.sin(frame*.0016)*.5+.5)*(L.W*T-VW);camY=L.H*T-VH;upParts();return}
   if(state!=='play'||admOpen)return;
+  if(Z3&&CHASE)dirApply();
   if(!P.dead&&!L.won)L.time++;
   L.clk++;const ph=Math.floor(L.clk/150)%2;
   if(ph!==L.ph){L.ph=ph;if(WD[L.wd].tick)tone(ph?660:520,.06,'triangle',.02);
@@ -1410,15 +1413,54 @@ const USE3D=!ADMAPP&&(/androidplatform\.net$/.test(location.hostname)||/[?&]3d=1
 // Free 3D walking: the path has depth (z, in game pixels, 0 = middle, minus = further away, plus = nearer the camera). Only in the 3D view.
 let Z3=USE3D;const ZW=54;
 // Camera behind the flame (default) looks forward down the path; the other camera looks from the side
+let ORB={y:0,p:.8,d:8.1},ORBT=null;try{const o=JSON.parse(localStorage.getItem('emberwick-orb'));if(o&&isFinite(o.y)&&isFinite(o.p)&&isFinite(o.d))ORB=o}catch(e){}
+const saveOrb=()=>{try{localStorage.setItem('emberwick-orb',JSON.stringify(ORB))}catch(e){}};
+const IN={f:0,s:0},RK={u:0,dn:0,l:0,r:0};
+const rkIn=()=>{IN.f=RK.u-RK.dn;IN.s=RK.r-RK.l};
+const clearIn=()=>{RK.u=RK.dn=RK.l=RK.r=0;IN.f=IN.s=0};
+// turn "forward/back/left/right as seen on screen" into the game's run and depth directions
+function dirApply(){const c=Math.cos(ORB.y),n=Math.sin(ORB.y),wx=IN.f*c+IN.s*n,wz=-IN.f*n+IN.s*c,t=.38;K.r=+(wx>t);K.l=+(wx<-t);K.dn=+(wz>t);K.u=+(wz<-t)}
+// glide to a side picked on the cube
+function orbStep(){if(!ORBT)return;let dy=ORBT.y-ORB.y;dy=Math.atan2(Math.sin(dy),Math.cos(dy));ORB.y+=dy*.16;ORB.p+=(ORBT.p-ORB.p)*.16;
+  if(Math.abs(dy)<.004&&Math.abs(ORBT.p-ORB.p)<.004){ORB.y=ORBT.y;ORB.p=ORBT.p;ORBT=null;saveOrb()}}
 let CHASE=Z3&&(()=>{try{return localStorage.getItem('emberwick-cam')!=='side'}catch(e){return true}})();
 const CM={u:'r',dn:'l',l:'u',r:'dn'};
 function legend3(){const h=document.querySelector('.help');if(!h||!Z3)return;
   h.children[0].innerHTML=CHASE?'<strong>Run</strong><kbd>↑</kbd><kbd>W</kbd> forward, <kbd>↓</kbd><kbd>S</kbd> back, <kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> steer':'<strong>Walk</strong><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>';
   h.children[1].innerHTML='<strong>Jump</strong><kbd>Space</kbd> or <kbd>Z</kbd>';
-  const c=h.querySelector('[data-cam]')||h.appendChild(Object.assign(document.createElement('div'),{}));c.dataset.cam=1;c.innerHTML='<strong>Camera</strong><kbd>C</kbd> behind or from the side'}
-function setChase(v){CHASE=v;K.l=K.r=K.u=K.dn=0;try{localStorage.setItem('emberwick-cam',v?'behind':'side')}catch(e){}legend3();
+  const c=h.querySelector('[data-cam]')||h.appendChild(Object.assign(document.createElement('div'),{}));c.dataset.cam=1;c.innerHTML='<strong>Camera</strong>drag the cube to look from any side, tap a side to jump there, <kbd>C</kbd> side view'}
+// View cube: a small cube in the corner turned the same way as the camera. Drag it to swing the camera round the flame,
+// tap one of its sides to look from that side, scroll on it to come closer or go further away.
+let vcK='';
+const VCF=[{n:[-1,0,0],t:'BACK',y:0,p:.8},{n:[1,0,0],t:'FRONT',y:Math.PI,p:.55},{n:[0,0,1],t:'RIGHT',y:Math.PI/2,p:.55},{n:[0,0,-1],t:'LEFT',y:-Math.PI/2,p:.55},{n:[0,1,0],t:'TOP',p:1.48},{n:[0,-1,0],t:''}];
+function cubeProj(){const oc=Math.cos(ORB.y),os=Math.sin(ORB.y),pc=Math.cos(ORB.p),ps=Math.sin(ORB.p),c=[-oc*pc,ps,os*pc];
+  const f=[-c[0],-c[1],-c[2]],rt=[f[1]*0-f[2]*1,f[2]*0-f[0]*0,f[0]*1-f[1]*0],rl=Math.hypot(...rt)||1;rt[0]/=rl;rt[1]/=rl;rt[2]/=rl;
+  const up=[rt[1]*f[2]-rt[2]*f[1],rt[2]*f[0]-rt[0]*f[2],rt[0]*f[1]-rt[1]*f[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],S=52;
+  return VCF.map(F=>{const n=F.n,ax=n[0]?[0,1,2].filter(i=>i!==0):n[1]?[0,2]:[0,1],q=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{const v=[n[0],n[1],n[2]];v[ax[0]]=a;v[ax[1]]=b;return[100+dot(v,rt)*S,100-dot(v,up)*S]});
+    const cn=[n[0],n[1],n[2]];return{F,q,vis:dot(n,c),cx:100+dot(cn,rt)*S,cy:100-dot(cn,up)*S}}).filter(o=>o.vis>.02).sort((a,b)=>a.vis-b.vis)}
+function drawCube(){const cv=$('vcube');if(!cv||cv.hidden)return;const k=ORB.y.toFixed(3)+ORB.p.toFixed(3);if(k===vcK)return;vcK=k;const x=cv.getContext('2d');x.clearRect(0,0,200,200);
+  x.fillStyle='rgba(26,15,41,.55)';x.beginPath();x.arc(100,100,98,0,7);x.fill();
+  const fs=cubeProj(),best=fs[fs.length-1];for(const o of fs){x.beginPath();o.q.forEach((p,i)=>i?x.lineTo(p[0],p[1]):x.moveTo(p[0],p[1]));x.closePath();
+    const top=o.F.t==='TOP',on=o===best;x.fillStyle=on?'#ffb65c':top?'#8a6ad0':'#5a3f8f';x.globalAlpha=.55+.45*o.vis;x.fill();x.globalAlpha=1;x.lineWidth=3;x.strokeStyle='#fbefff';x.stroke();
+    if(o.vis>.3&&o.F.t){x.fillStyle=on?'#2a1530':'#fbefff';x.font=`800 ${Math.round(14+12*o.vis)}px Nunito,sans-serif`;x.textAlign='center';x.textBaseline='middle';x.fillText(o.F.t,o.cx,o.cy)}}
+  // a little flame at the middle shows which way it runs
+  x.fillStyle='#ffd27a';x.beginPath();x.arc(100,100,5,0,7);x.fill()}
+function viewCube(){const cv=$('vcube');let id=null,sx=0,sy=0,lx=0,ly=0,moved=false;
+  const k=()=>{if(!CHASE)setChase(true)};
+  cv.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();au();id=e.pointerId;cv.setPointerCapture(id);sx=lx=e.clientX;sy=ly=e.clientY;moved=false;ORBT=null});
+  cv.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+    if(!moved&&Math.hypot(e.clientX-sx,e.clientY-sy)>5){moved=true;k()}
+    if(moved){const r=cv.getBoundingClientRect().width;ORB.y-=dx/r*2.4;ORB.p=Math.max(.12,Math.min(1.5,ORB.p+dy/r*1.8))}});
+  const up=e=>{if(e.pointerId!==id)return;id=null;if(moved){saveOrb();return}
+    const b=cv.getBoundingClientRect(),px=(e.clientX-b.left)/b.width*200,py=(e.clientY-b.top)/b.height*200;
+    const inside=(q)=>{let c=false;for(let i=0,j=3;i<4;j=i++){const [xi,yi]=q[i],[xj,yj]=q[j];if((yi>py)!==(yj>py)&&px<(xj-xi)*(py-yi)/(yj-yi)+xi)c=!c}return c};
+    const hitF=cubeProj().reverse().find(o=>inside(o.q));if(hitF&&hitF.F.t){k();ORBT={y:hitF.F.y!=null?hitF.F.y:ORB.y,p:hitF.F.p}}};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('wheel',e=>{e.preventDefault();k();ORB.d=Math.max(4.5,Math.min(16,ORB.d*(e.deltaY>0?1.1:.9)));saveOrb()},{passive:false})}
+function setChase(v){CHASE=v;K.l=K.r=K.u=K.dn=0;clearIn();try{localStorage.setItem('emberwick-cam',v?'behind':'side')}catch(e){}legend3();
   const b=$('bCam');if(b){b.setAttribute('aria-pressed',String(v));b.setAttribute('aria-label',v?'Camera behind the flame':'Camera from the side')}}
 if(Z3){legend3();$('bCam').hidden=false;$('bCam').onclick=()=>{au();setChase(!CHASE)};
+  viewCube();
   const mv=$('padMove');mv.classList.add('stick');mv.insertAdjacentHTML('beforeend','<i id="knob"></i>')}
 // Each path gets depth: short thorn patches on open ground cover only part of the width so you can walk round them,
 // beetles keep to their own spot, bats drift in and out, embers lie in curving lines, mushrooms sit near or far
@@ -1453,9 +1495,9 @@ void main(){
   vec3 col=mix(uOuter,uMid,smoothstep(.12,.5,heat));col=mix(col,uCore,smoothstep(.6,.95,heat));
   gl_FragColor=vec4(col*(.75+.55*heat),smoothstep(.03,.32,heat)*uAlpha);
 }`;
-function cutMat(g,m){m.onBeforeCompile=sh=>{sh.uniforms.uCut=g.cutU;
+function cutMat(g,m){m.onBeforeCompile=sh=>{sh.uniforms.uCut=g.cutU;sh.uniforms.uCd=g.cutD;
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp3;').replace('#include <project_vertex>','#include <project_vertex>\nvec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWp3=(modelMatrix*wq).xyz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCut;varying vec3 vWp3;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uCut.z>.5&&vWp3.x<uCut.x-.7&&vWp3.y>uCut.y+.15)discard;')};return m}
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 uCut,uCd;varying vec3 vWp3;').replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\nif(uCut.z>.5&&dot(vec2(vWp3.x-uCut.x,vWp3.z-uCd.z),uCd.xy)>.7&&vWp3.y>uCut.y+.15)discard;')};return m}
 function init3D(){
   const TH=THREE,glc=$('cv3');
   // Cartoon look: every lit surface uses flat toon shading in three steps, plain bright colours, no bumps
@@ -1544,7 +1586,7 @@ function init3D(){
   const MOTES=70,mg=new TH.BufferGeometry();mg.setAttribute('position',new TH.BufferAttribute(new Float32Array(MOTES*3),3));
   const motes=new TH.Points(mg,new TH.PointsMaterial({map:glowTex,size:.32,transparent:true,depthWrite:false,blending:TH.AdditiveBlending,toneMapped:false,fog:false}));motes.frustumCulled=false;scene.add(motes);
   const moteD=[...Array(MOTES)].map(()=>({x:Math.random()*34-17,y:Math.random()*20-10,z:Math.random()*8-5,p:Math.random()*7}));
-  return {lamps,rain,rainD,flash:0,hemiBase:1,cutU:{value:new THREE.Vector3()},ch:null,motes,moteD,windT:{value:0},flameP:{value:new TH.Vector3()},cs:null,TH,r,scene,camera,hemi,sun,pl,glowS,makeFire,fire,eyes,eyeM,face,fGlow,body,bodyG,bodyM,rig,look,fireRig,cheeks,smile,sparkM,chunkM,sparks:[],chunks:[],ph:{sq:1,sqv:0,ln:0,lnv:0,gr:true,vy:0,px:0},shield,shieldM,pGroup,pool,partsA,partsN,dummy,tmpC,
+  return {lamps,rain,rainD,flash:0,hemiBase:1,cutU:{value:new THREE.Vector3()},cutD:{value:new THREE.Vector3(-1,0,0)},ch:null,motes,moteD,windT:{value:0},flameP:{value:new TH.Vector3()},cs:null,TH,r,scene,camera,hemi,sun,pl,glowS,makeFire,fire,eyes,eyeM,face,fGlow,body,bodyG,bodyM,rig,look,fireRig,cheeks,smile,sparkM,chunkM,sparks:[],chunks:[],ph:{sq:1,sqv:0,ln:0,lnv:0,gr:true,vy:0,px:0},shield,shieldM,pGroup,pool,partsA,partsN,dummy,tmpC,
     tex:{stoneT,grassT,woodT,iceT},geo:{block:bev(1,1,4.4,.09),cap:bev(1.04,.26,4.46,.06),plank:bev(1,.28,4.2,.06),crum:bev(1,.7,4.3,.08)},lv:null,lvL:null,skinKey:''};
 }
 let RED3=null;const C3K=new Map(),c3k=s=>{let c=C3K.get(s);if(!c){c=c3(s);C3K.set(s,c)}return c};
@@ -1656,15 +1698,16 @@ function draw3D(){
   const chase=Z3&&CHASE&&P&&state!=='menu'&&!window.emberCam3;let sx=cx,sy=cy;
   if(chase){const tx=X3(P.x+P.w/2),ty=Y3(P.y+P.h),tz=(P.z||0)/T;if(!g.ch||g.ch.L!==L)g.ch={L,x:tx,y:ty,z:tz};const ch=g.ch;
     ch.x+=(tx-ch.x)*.25;ch.y+=(ty-ch.y)*(P.dead?.03:.09);ch.z+=(tz-ch.z)*.1;const j=(Math.random()-.5)*k/T;
-    g.camera.position.set(ch.x-5.6+j,ch.y+5.8+j,ch.z*.6);g.camera.lookAt(ch.x+4.5,ch.y-.2,ch.z*.4);sx=ch.x+12;sy=ch.y;
-    g.cutU.value.set(tx,ty,1)}else g.cutU.value.z=0;
+    orbStep();const oc=Math.cos(ORB.y),os=Math.sin(ORB.y),pc=Math.cos(ORB.p),ps=Math.sin(ORB.p),az=Math.abs(os),la=4.5*Math.max(0,1-ORB.p/1.55);
+    g.camera.position.set(ch.x-oc*pc*ORB.d+j,ch.y+ps*ORB.d+j,ch.z*(.6+.4*az)+os*pc*ORB.d);g.camera.lookAt(ch.x+oc*la,ch.y-.2,ch.z*(.4+.6*az)-os*la);sx=ch.x+oc*12;sy=ch.y;
+    g.cutU.value.set(tx,ty,1);g.cutD.value.set(-oc,os,tz)}else g.cutU.value.z=0;
   {const fov=chase?62:38;if(g.camera.fov!==fov){g.camera.fov=fov;g.camera.updateProjectionMatrix()}}
   if(g.scene.fog){g.scene.fog.near=chase?30:(L.wd===9?50:40);g.scene.fog.far=chase?(L.wd===9?110:95):(L.wd===9?140:120)}
   if(g.lv.dyn.front)g.lv.dyn.front.visible=chase;g.chase=chase;
   g.sun.position.set(sx-9,sy+18,16);g.sun.target.position.set(sx,sy,0);
   {const md=g.motes.geometry.attributes.position,mk=g.lv.mk;g.motes.visible=!!mk&&!RM;if(g.motes.visible){g.motes.material.color.set(mk.c);g.motes.material.size=mk.s*(g.chase?.45:1);
     for(let i=0;i<g.moteD.length;i++){const q=g.moteD[i];q.x+=mk.vx+Math.sin(tm*.7+q.p)*mk.w;q.y+=mk.vy+Math.cos(tm*.9+q.p*1.3)*mk.w;
-      const rx=((q.x%34)+51)%34-17,ry=((q.y%20)+30)%20-10;md.setXYZ(i,g.chase?g.ch.x+8+rx*.8:cx+rx,g.chase?g.ch.y+2+ry*.5:cy+ry,g.chase?q.z*1.8:q.z)}
+      const rx=((q.x%34)+51)%34-17,ry=((q.y%20)+30)%20-10;md.setXYZ(i,g.chase?g.ch.x+Math.cos(ORB.y)*8+rx*.8:cx+rx,g.chase?g.ch.y+2+ry*.5:cy+ry,g.chase?q.z*1.8:q.z)}
     md.needsUpdate=true;g.motes.material.opacity=mk.f?.55+.45*Math.sin(tm*3.1):.8}}
   for(const sp of g.lv.dyn.spin)sp.o.rotation[sp.ax]+=sp.v;
   // lit lanterns light the ground around them
@@ -1673,7 +1716,7 @@ function draw3D(){
     c.sort((a,b)=>Math.abs(a[0]-pxx)-Math.abs(b[0]-pxx));
     g.lamps.forEach((l,i)=>{const q=c[i];if(!q){l.intensity=0;return}l.position.set(q[0],q[1],q[2]);l.intensity=q[3]*(.9+.1*Math.sin(frame*.3+i*2))})}
   // storm: rain streaks and lightning that lights up everything
-  if(g.rain.visible){const a=g.rain.geometry.attributes.position,ox=g.chase?g.ch.x+6:cx,oy=g.chase?g.ch.y+3:cy,wd=.12;
+  if(g.rain.visible){const a=g.rain.geometry.attributes.position,ox=g.chase?g.ch.x+Math.cos(ORB.y)*6:cx,oy=g.chase?g.ch.y+3:cy,wd=.12;
     for(let i=0;i<g.rainD.length;i++){const q=g.rainD[i];if(!RM){q.y-=q.v;q.x+=wd}if(q.y<-8){q.y+=18;q.x=Math.random()*30-15}
       const x=ox+(((q.x%30)+45)%30-15),y=oy+q.y,z=g.chase?q.z*1.2:q.z-1;a.setXYZ(i*2,x,y,z);a.setXYZ(i*2+1,x-wd*3,y+q.v*2.2,z)}a.needsUpdate=true;
     if(!RM&&state==='play'&&Math.random()<1/420){g.flash=1;setTimeout(()=>tone(52,1.4,'sawtooth',.035,30),500+Math.random()*700)}}
@@ -1710,7 +1753,7 @@ function draw3D(){
     g.rig.scale.set(p.sx/sq*wob*.92,p.sy*sq/wob*.92,p.sx/sq*wob*.92);g.rig.rotation.z=ph.ln;
     g.look.quaternion.copy(g.camera.quaternion);g.pGroup.updateMatrixWorld();
     g.rig.visible=!(p.inv&&(frame>>2)%2);
-    ph.idle=Math.abs(p.vx)<.3&&Math.abs(p.vz||0)<.3&&p.gr?(ph.idle||0)+1:0;g.face.visible=!g.chase||ph.idle>40;
+    ph.idle=Math.abs(p.vx)<.3&&Math.abs(p.vz||0)<.3&&p.gr?(ph.idle||0)+1:0;g.face.visible=!g.chase||ph.idle>40||Math.cos(ORB.y)<.3;
     g.fireRig.scale.set(1,1+Math.max(-.25,Math.min(.35,p.vy*.035)),1);
     const u=g.fire.material.uniforms,hue=s.spark==='hue';u.uTime.value=tm;u.uLean.value=lean*-.045;
     u.uOuter.value.copy(hue?new TH.Color(hueAt(200)):c3(s.b));u.uMid.value.copy(hue?new TH.Color(hueAt(90)):c3(s.a));u.uCore.value.copy(c3(s.in));
@@ -1892,6 +1935,7 @@ function drawWith3D(){
   if(!shopOpen&&(fl||skyF||frame%2===0)){ctx.setTransform(SC,0,0,SC,0,0);NOLAYERS=true;sky();NOLAYERS=false;skyF=fl?1:0;
     if(fl){ctx.globalAlpha=Math.min(1,G3.flash*.7);ctx.fillStyle='#e1ebff';ctx.fillRect(0,0,VW,VH);ctx.globalAlpha=1}}
   if(!shopOpen)draw3D();
+  if(Z3)drawCube();
   const c0=ctx;ctx=hctx;ctx.setTransform(SC,0,0,SC,0,0);ctx.clearRect(0,0,VW,VH);
   if(vigW!==L.wd){vigW=L.wd;hctx.canvas.style.background=`radial-gradient(circle closest-side,rgba(0,0,0,0) 70%,${PAL[L.wd].vig} 190%)`}
   if(WD[L.wd].sky&&WD[L.wd].sky.fx==='film')filmFx();
@@ -1907,7 +1951,7 @@ function flatKeys(){Object.assign(KM,{ArrowUp:'j',KeyW:'j'});delete KM.ArrowDown
 addEventListener('keydown',e=>{
   if(ADMIN&&(e.code==='Backquote'||(admOpen&&e.code==='Escape'))){e.preventDefault();admToggle();return}
   if(admOpen||keyOpen)return;
-  au();let m=KM[e.code];if(Z3&&CHASE&&CM[m])m=CM[m];
+  au();let m=KM[e.code];if(m&&Z3&&CHASE&&m in RK){if(state==='play'){e.preventDefault();RK[m]=1;rkIn()}m=null}
   if(m&&state==='play'){e.preventDefault();if(!K[m]&&!e.repeat&&(m==='j'||m==='d'))Q[m]=1;K[m]=1}
   if(e.code==='Escape'&&shopOpen){closeShop();return}
   if(e.code==='Escape'||e.code==='KeyP'){if(state==='play')pause();else if(state==='pause')resume()}
@@ -1916,20 +1960,20 @@ addEventListener('keydown',e=>{
   else if(e.code==='KeyC'&&Z3)setChase(!CHASE);
   else if(e.code==='KeyN')setMusic(!musicOn);
 });
-addEventListener('keyup',e=>{let m=KM[e.code];if(Z3&&CHASE&&CM[m])m=CM[m];if(m)K[m]=0});
-addEventListener('blur',()=>{K.l=K.r=K.j=K.d=K.u=K.dn=0;pause()});
+addEventListener('keyup',e=>{let m=KM[e.code];if(m&&Z3&&CHASE&&m in RK){RK[m]=0;rkIn();return}if(m)K[m]=0});
+addEventListener('blur',()=>{K.l=K.r=K.j=K.d=K.u=K.dn=0;clearIn();pause()});
 // Android app hooks: the back button steps out one screen at a time; false means leave the app
 window.emberBack=()=>{if(keyOpen){keyPanel(false);return true}if(admOpen){admToggle();return true}if(shopOpen){closeShop();return true}
   if(state==='play'){pause();return true}if(state==='pause'){resume();return true}if(state==='clear'){menu();return true}return false};
-window.emberPause=()=>{K.l=K.r=K.j=K.d=K.u=K.dn=0;pause()};
+window.emberPause=()=>{K.l=K.r=K.j=K.d=K.u=K.dn=0;clearIn();pause()};
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 // Move pad: one area for both arrows, so a thumb can slide from left to right without lifting
 {const mv=$('padMove');let id=null;
   const dir=e=>{const b=mv.getBoundingClientRect();
     if(Z3){const dx=e.clientX-(b.left+b.width/2),dy=e.clientY-(b.top+b.height/2),r=b.width/2,dz=r*.28,m=Math.min(1,Math.hypot(dx,dy)/(r*.6));
-      if(CHASE){K.r=+(dy<-dz);K.l=+(dy>dz);K.u=+(dx<-dz);K.dn=+(dx>dz)}else{K.l=+(dx<-dz);K.r=+(dx>dz);K.u=+(dy<-dz);K.dn=+(dy>dz)}const kn=$('knob'),a=Math.atan2(dy,dx);kn.style.transform=`translate(${Math.cos(a)*m*r*.42}px,${Math.sin(a)*m*r*.42}px)`;mv.classList.add('on');return}
+      if(CHASE){const h=Math.hypot(dx,dy);IN.f=h>dz?-dy/h:0;IN.s=h>dz?dx/h:0}else{K.l=+(dx<-dz);K.r=+(dx>dz);K.u=+(dy<-dz);K.dn=+(dy>dz)}const kn=$('knob'),a=Math.atan2(dy,dx);kn.style.transform=`translate(${Math.cos(a)*m*r*.42}px,${Math.sin(a)*m*r*.42}px)`;mv.classList.add('on');return}
     const d=e.clientX<b.left+b.width/2?'l':'r';K.l=+(d==='l');K.r=+(d==='r');for(const x of mv.children)x.classList.toggle('on',x.dataset.k===d)};
-  const off=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=K.u=K.dn=0;for(const x of mv.children)x.classList.remove('on');mv.classList.remove('on');const kn=$('knob');if(kn)kn.style.transform=''};
+  const off=e=>{if(e.pointerId!==id)return;id=null;K.l=K.r=K.u=K.dn=0;IN.f=IN.s=0;for(const x of mv.children)x.classList.remove('on');mv.classList.remove('on');const kn=$('knob');if(kn)kn.style.transform=''};
   mv.addEventListener('pointerdown',e=>{e.preventDefault();au();id=e.pointerId;try{mv.setPointerCapture(id)}catch(_){};dir(e)});
   mv.addEventListener('pointermove',e=>{if(e.pointerId===id)dir(e)});
   for(const t of ['pointerup','pointercancel','lostpointercapture'])mv.addEventListener(t,off);
