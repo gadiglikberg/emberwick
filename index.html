@@ -1636,7 +1636,7 @@ function buildLevel3D(){
       const e1=new TH.Mesh(new TH.SphereGeometry(.045,6,6),ey);e1.position.set(-.08,.05,.19);const e2=e1.clone();e2.position.x=.08;
       o.add(body,wl,wr,e1,e2);grp.add(o);dyn.ens.push({e,o,wl,wr})}}
   buildScenery3D(g,grp,dyn,0);{const fg=new TH.Group();fg.scale.z=-1;buildScenery3D(g,fg,dyn,1);grp.add(fg);dyn.front=fg}
-  g.scene.add(grp);g.lv={grp,dyn,mk:dyn.mk};g.lvL=L;try{g.r.compile(g.scene,g.camera)}catch(e){}qApply();g.sparks.length=0;g.chunks.length=0;
+  g.scene.add(grp);g.lv={grp,dyn,mk:dyn.mk};g.lvL=L;try{if(g.r.compileAsync)g.r.compileAsync(g.scene,g.camera).catch(()=>{})}catch(e){}qApply();g.sparks.length=0;g.chunks.length=0;
   // light for this world: sunlight on bright worlds, cool moonlight on dark ones
   const sk=WD[L.wd].sky,top=sk&&sk.g?c3(sk.g[sk.g.length-1]):c3(L.wd===1?'#ffd6f0':'#7a3658');
   g.hemi.color.copy(top).lerp(new TH.Color(1,1,1),bright?.6:.35);g.hemi.groundColor.set(c3(C.edge));
